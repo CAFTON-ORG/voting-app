@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { ArrowUpRight, EyeOff, Globe, Mail, Phone, ReceiptText, UserCheck } from "lucide-react";
 
 import { A11yMenu } from "@/components/shared/a11y-menu";
@@ -28,13 +28,13 @@ const PROMISES = [
 ];
 
 const socialPill =
-  "inline-flex h-9 items-center gap-2 rounded-full border border-white/20 bg-white/[0.07] px-3.5 font-medium text-white/90 outline-none transition-colors hover:bg-white/[0.16] focus-visible:ring-2 focus-visible:ring-white/60";
+  "inline-flex h-9 items-center gap-2 rounded-full border border-foreground/20 bg-foreground/[0.07] px-3.5 font-medium text-foreground/90 outline-none transition-colors hover:bg-foreground/[0.16] focus-visible:ring-2 focus-visible:ring-foreground/60";
 
 const footerLink =
-  "inline-flex items-center gap-2.5 rounded-md text-white/75 outline-none transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/60";
+  "inline-flex items-center gap-2.5 rounded-md text-foreground/75 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/60";
 
 /**
- * The foot of every voter-facing page, as on the booking sites: a deep band in the organization's color, who they are
+ * The foot of every voter-facing page, as on the booking sites: a band in the organization's color (a soft wash in light mode, deep in dark mode), who they are
  * with a line about them, how to reach them, where to go next, and a quiet legal strip.
  */
 export function PublicFooter({
@@ -53,33 +53,38 @@ export function PublicFooter({
   const year = new Date().getFullYear();
   return (
     <footer
-      className="@container relative isolate overflow-hidden text-white"
-      // The theme's color, deepened towards black, so the page closes the same way in light and in dark.
-      style={{ backgroundColor: `color-mix(in oklch, ${themeOf(theme).primary} 30%, oklch(0.11 0 0))` }}
+      className="text-foreground @container relative isolate overflow-hidden bg-[var(--footer-light)] dark:bg-[var(--footer-dark)]"
+      style={
+        {
+          // A soft wash of the theme in light mode, the theme deepened towards black in dark mode.
+          "--footer-light": `color-mix(in oklab, ${themeOf(theme).primary} 12%, oklch(0.985 0 0))`,
+          "--footer-dark": `color-mix(in oklab, ${themeOf(theme).primary} 30%, oklch(0.11 0 0))`,
+        } as CSSProperties
+      }
     >
-      <FooterLight tint={themeOf(theme).onDark ?? themeOf(theme).primary} />
+      <FooterLight tint="var(--primary)" />
       <div className="relative mx-auto grid max-w-5xl gap-10 px-4 pt-16 pb-20 sm:px-6 @3xl:pb-32">
         <div className="grid gap-10 @2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <div className="grid content-start gap-4">
             <span className="flex items-center gap-3">
-              <span className="rounded-full ring-1 ring-white/25">
+              <span className="ring-foreground/25 rounded-full ring-1">
                 <UserAvatar name={organization.name} src={organization.logoUrl} size="lg" />
               </span>
               <span className="text-lg font-semibold tracking-tight">{organization.name}</span>
             </span>
-            <p className="line-clamp-3 max-w-sm leading-relaxed text-white/70">
+            <p className="text-foreground/70 line-clamp-3 max-w-sm leading-relaxed">
               {contact?.about || `Every vote ${organization.name} runs, in one place.`}
             </p>
             <Link
               href={`${publicSitePath(organization.slug)}#votes`}
-              className="mt-1 inline-flex h-11 w-fit items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-black transition-colors outline-none hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white/60"
+              className="bg-foreground text-background hover:bg-foreground/90 focus-visible:ring-foreground/60 mt-1 inline-flex h-11 w-fit items-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors outline-none focus-visible:ring-2"
             >
               See all votes <ArrowUpRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
           {hasContact && contact && (
             <section aria-label="Contact" className="grid content-start gap-3 text-sm">
-              <h2 className="text-xs font-semibold tracking-[0.14em] text-white/55 uppercase">Get in touch</h2>
+              <h2 className="text-foreground/55 text-xs font-semibold tracking-[0.14em] uppercase">Get in touch</h2>
               {contact.email && (
                 <a href={`mailto:${contact.email}`} className={`${footerLink} break-all`}>
                   <Mail className="size-4 shrink-0" aria-hidden="true" /> {contact.email}
@@ -115,7 +120,7 @@ export function PublicFooter({
             </section>
           )}
           <nav aria-label="Footer" className="grid content-start gap-3 text-sm">
-            <h2 className="text-xs font-semibold tracking-[0.14em] text-white/55 uppercase">Explore</h2>
+            <h2 className="text-foreground/55 text-xs font-semibold tracking-[0.14em] uppercase">Explore</h2>
             {!siteHome && (
               <Link href={publicSitePath(organization.slug)} className={footerLink}>
                 {organization.name}&apos;s website
@@ -132,29 +137,29 @@ export function PublicFooter({
             </Link>
           </nav>
         </div>
-        <ul className="grid gap-3 border-t border-white/15 pt-8 text-sm @2xl:grid-cols-3">
+        <ul className="border-foreground/15 grid gap-3 border-t pt-8 text-sm @2xl:grid-cols-3">
           {PROMISES.map((promise) => (
             <li key={promise.title} className="flex items-start gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.06]">
+              <span className="border-foreground/15 bg-foreground/[0.06] flex size-9 shrink-0 items-center justify-center rounded-full border">
                 <promise.icon className="size-4" aria-hidden="true" />
               </span>
               <span className="grid gap-0.5">
                 <span className="font-semibold">{promise.title}</span>
-                <span className="text-white/60">{promise.text}</span>
+                <span className="text-foreground/60">{promise.text}</span>
               </span>
             </li>
           ))}
         </ul>
-        <div className="flex flex-col gap-2 border-t border-white/15 pt-6 text-sm text-white/60 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+        <div className="border-foreground/15 text-foreground/60 flex flex-col gap-2 border-t pt-6 text-sm @2xl:flex-row @2xl:items-center @2xl:justify-between">
           <p>
             &copy; {year} {organization.name}
           </p>
           {organization.poweredBy && (
             <Link
               href="/"
-              className="rounded-sm transition-colors outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
+              className="hover:text-foreground focus-visible:ring-foreground/60 rounded-sm transition-colors outline-none focus-visible:ring-2"
             >
-              Voting by <span className="font-medium text-white">{siteConfig.name}</span>
+              Voting by <span className="text-foreground font-medium">{siteConfig.name}</span>
             </Link>
           )}
         </div>

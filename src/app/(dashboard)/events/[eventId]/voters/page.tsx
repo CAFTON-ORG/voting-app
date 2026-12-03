@@ -12,8 +12,9 @@ import { AddVotersForm } from "@/features/voters/components/add-voters-form";
 import { NotifyVotersCard } from "@/features/voters/components/notify-voters-card";
 import { VotersTable } from "@/features/voters/components/voters-table";
 import { getMessageSummary } from "@/features/voters/repository/messages";
-import { listVotersPage } from "@/features/voters/repository/voters";
-import { VOTERS_TABLE } from "@/features/voters/rules/table";
+import { TurnoutTable } from "@/features/voters/components/turnout-table";
+import { listTurnoutPage, listVotersPage } from "@/features/voters/repository/voters";
+import { TURNOUT_TABLE, VOTERS_TABLE } from "@/features/voters/rules/table";
 import { publicEventUrl } from "@/lib/public-url";
 import { parseTableParams, searchParamsFromRecord } from "@/lib/table-params";
 import { formatMoment } from "@/lib/time-zone";
@@ -34,6 +35,22 @@ export default async function EventVotersPage({
   const { access, event } = await loadEvent(params, "voters:read");
   if (event.access !== "list" && event.access !== "code") {
     const changeable = isEditable(event.state) && can(access.role, "events:write");
+    // No list, but people have voted: show who, by address. Never when and never how.
+    const turnout = await listTurnoutPage(
+      access,
+      parseTableParams(searchParamsFromRecord(await searchParams), TURNOUT_TABLE),
+      event.id,
+    );
+    if (turnout.total > 0)
+      return (
+        <div className="grid gap-4">
+          <p className="text-muted-foreground text-sm">
+            Who may vote is set to “{ACCESS_INFO[event.access].label}”, so there is no list to manage. These are the
+            people who voted, by address. Their choices are never linked to them.
+          </p>
+          <TurnoutTable page={turnout} />
+        </div>
+      );
     return (
       <Card>
         <EmptyState

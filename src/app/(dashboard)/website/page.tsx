@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { siteConfig } from "@/config/site";
+import { can } from "@/features/tenancy/rules/permissions";
 import { SiteEditor } from "@/features/org-site/components/site-editor";
 import { getPublicSite, getSiteSettings } from "@/features/org-site/repository/site";
 import { getLogoState } from "@/features/tenancy/repository/organizations";
@@ -24,6 +25,7 @@ export default async function WebsitePage() {
       <PageHeader title="Website" description="Your organization's public page, where voters find every open vote." />
       <SiteEditor
         url={`${siteConfig.url}${publicSitePath(organization.slug)}`}
+        canEditLogo={can(access.role, "organization:manage")}
         organization={{
           name: organization.name,
           slug: organization.slug,

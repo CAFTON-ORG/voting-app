@@ -14,6 +14,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PublicFooter, PublicHeader, type PublicOrganization } from "@/features/public-voting/components/public-shell";
+import { LogoForm } from "@/features/tenancy/components/logo-form";
+import { themeStyle } from "@/config/themes";
 import { cn } from "@/lib/utils";
 
 import { removeSiteBannerAction, updateSiteAction, uploadSiteBannerAction, type SiteState } from "../actions/site";
@@ -40,7 +42,7 @@ function tabStatus(site: SiteSettings) {
   const ways = [site.email, site.phone, site.website, site.facebook, site.instagram].filter(Boolean).length;
   const on = Object.values(site.sections).filter(Boolean).length;
   return {
-    look: `${site.banner ? "Your banner photo" : "No banner photo, the Cafton mark shows"} · ${SHAPE_LABEL[site.buttonShape]} buttons`,
+    look: `${site.banner ? "Your banner photo" : "No banner photo, your color is used"} · ${SHAPE_LABEL[site.buttonShape]} buttons`,
     words: site.headline || site.about ? "Your headline and About text" : "Using your name as the headline",
     contact: ways ? plural(ways, "way to reach you", "ways to reach you") : "No contact details yet",
     sections: `${on} of 4 sections on · ${plural(site.faq.length, "question")}`,
@@ -56,10 +58,13 @@ export function SiteEditor({
   data,
   url,
   organization,
+  canEditLogo,
 }: {
   data: SiteData;
   url: string;
   organization: Omit<PublicOrganization, "contact">;
+  /** Owners may change the logo here too; it lives in Settings as well. */
+  canEditLogo: boolean;
 }) {
   const [state, action, pending] = useActionState(updateSiteAction, initial);
   const [draft, setDraft] = useState(data.site);
@@ -90,7 +95,7 @@ export function SiteEditor({
         <Card>
           <CardHeader>
             <CardTitle>Customize</CardTitle>
-            <CardDescription>Your logo and name are changed in Settings.</CardDescription>
+            <CardDescription>Your name is changed in Settings.</CardDescription>
           </CardHeader>
           <CardContent>
             <form action={action} className="grid gap-5">
@@ -105,10 +110,18 @@ export function SiteEditor({
 
                 <TabsContent value="look" keepMounted className="grid gap-5 data-[hidden]:hidden">
                   <p className="text-muted-foreground text-sm">{status.look}</p>
+                  <div className="grid gap-2">
+                    <p className="text-sm font-medium">Logo</p>
+                    {canEditLogo ? (
+                      <LogoForm organizationName={organization.name} logoUrl={organization.logoUrl} />
+                    ) : (
+                      <p className="text-muted-foreground text-sm">Only an owner can change the logo.</p>
+                    )}
+                  </div>
                   <BannerField
                     label="Banner photo"
                     path={data.site.banner}
-                    hint="Optional. A wide picture across the top, with your name over it. Without one, your color is lit with the Cafton mark."
+                    hint="Optional. A wide picture across the top, with your name over it. Without one, the banner is your color, softly lit."
                     upload={uploadSiteBannerAction}
                     remove={removeSiteBannerAction}
                   />
@@ -302,7 +315,7 @@ export function SiteEditor({
 
       <DevicePreview address={url}>
         {/* The whole page as visitors get it, header and footer included. Not usable here, only to look at. */}
-        <div inert>
+        <div inert style={themeStyle(draft.theme)}>
           <PublicHeader organization={organization} controls={false} />
           <SiteView data={{ ...data, site: { ...draft, banner: data.site.banner } }} preview />
           <PublicFooter organization={{ ...organization, contact: contactOf(draft) }} theme={draft.theme} siteHome />

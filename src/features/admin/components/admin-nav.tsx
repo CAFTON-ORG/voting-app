@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Activity, Building2, LayoutDashboard, Users } from "lucide-react";
+import { Activity, Building2, Filter, LayoutDashboard, Users } from "lucide-react";
 
 import { SegmentedNav } from "@/components/shared/segmented-nav";
 
@@ -17,6 +17,7 @@ export function AdminNav() {
       active: path.startsWith("/admin/organizations"),
     },
     { href: "/admin/users", label: "Users", icon: Users, active: path.startsWith("/admin/users") },
+    { href: "/admin/journeys", label: "Journeys", icon: Filter, active: path.startsWith("/admin/journeys") },
     { href: "/admin/activity", label: "Activity", icon: Activity, active: path.startsWith("/admin/activity") },
   ];
   return (

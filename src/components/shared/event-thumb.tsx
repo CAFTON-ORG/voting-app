@@ -15,7 +15,7 @@ export function EventThumb({ theme, cover, className }: { theme: string; cover?:
     <div
       aria-hidden="true"
       className={cn("relative flex aspect-[16/7] items-center justify-center overflow-hidden", className)}
-      style={{ backgroundColor: `color-mix(in oklch, ${color} 10%, var(--card))` }}
+      style={{ backgroundColor: `color-mix(in oklab, ${color} 10%, var(--card))` }}
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element

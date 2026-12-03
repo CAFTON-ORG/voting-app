@@ -3,7 +3,9 @@ import { ChartColumn } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { Sparkline } from "@/components/shared/sparkline";
 import { StatStrip } from "@/components/shared/stat-strip";
+import { Meter } from "@/components/shared/stat-visuals";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { EventState } from "@/features/events/types/core";
 import { planAllows } from "@/features/plans/rules/features";
@@ -32,11 +34,31 @@ export default async function ReportsPage() {
         className="mb-6"
         items={[
           { label: "Events", value: formatNumber(rows.length) },
-          { label: "Ballots cast", value: formatNumber(ballots) },
+          {
+            label: "Ballots cast",
+            value: formatNumber(ballots),
+            // Ballots per event, oldest event first, so a growing turnout shows as a rising line.
+            visual:
+              rows.length > 1 ? (
+                <Sparkline
+                  label="Ballots per event, oldest first"
+                  unit={" ballots"}
+                  data={[...rows].reverse().map((r) => ({ label: r.name, value: r.ballots }))}
+                />
+              ) : undefined,
+          },
           {
             label: "Turnout of listed voters",
             value: rate === null ? "—" : `${rate}%`,
             hint: rate === null ? "No event has a voter list yet" : "Across events with a voter list",
+            visual:
+              rate === null ? undefined : (
+                <Meter
+                  label="Of listed voters"
+                  value={listed.reduce((n, r) => n + r.ballots, 0)}
+                  max={listed.reduce((n, r) => n + r.listed, 0)}
+                />
+              ),
           },
         ]}
       />

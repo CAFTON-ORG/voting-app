@@ -79,6 +79,74 @@ export async function listVotersPage(
   });
 }
 
+export interface TurnoutRow {
+  id: string;
+  eventId: string;
+  eventName: string;
+  email: string;
+  /** From their Google account, when they have signed in to this app (or were imported from the first one). */
+  name: string | null;
+  avatarUrl: string | null;
+}
+
+/**
+ * Who voted in events without a voter list (open to any account, or to email domains): each person's address and the
+ * event. Never when and never how: a participation is never linked to a ballot (ADR 0013). People who voted with an
+ * access code have no address and are not listed; listed voters are in listVotersPage.
+ */
+export async function listTurnoutPage(
+  ctx: TenantContext,
+  params: TableParams,
+  eventId?: string,
+): Promise<Page<TurnoutRow>> {
+  const needle = params.q.trim().toLowerCase();
+  const only = eventId ?? (z.uuid().safeParse(params.filters.event).success ? params.filters.event : undefined);
+  const where = {
+    organizationId: ctx.organizationId,
+    voterId: null,
+    email: { not: null, ...(needle ? { contains: needle } : {}) },
+    event: { deletedAt: null },
+    ...(only ? { eventId: only } : {}),
+  };
+  return withTenant(ctx, async (tx) => {
+    const total = await tx.participation.count({ where });
+    const window = pageWindow(total, params.page, params.pageSize);
+    const rows = await tx.participation.findMany({
+      where,
+      orderBy: [{ email: params.dir }, { id: "asc" }],
+      skip: window.skip,
+      take: window.take,
+      select: { id: true, eventId: true, email: true, userId: true, event: { select: { name: true } } },
+    });
+    // Names and photos through voter_profiles: only for people who voted in this organization's events.
+    const ids = [...new Set(rows.map((row) => row.userId).filter((id): id is string => id !== null))];
+    const profiles = ids.length
+      ? await tx.$queryRaw<{ id: string; full_name: string | null; avatar_url: string | null }[]>`
+          SELECT id::text, full_name, avatar_url FROM voter_profiles(${ids}::uuid[])`
+      : [];
+    const profile = new Map(profiles.map((p) => [p.id, p]));
+    return {
+      items: rows
+        .map((row) => {
+          const found = row.userId ? profile.get(row.userId) : undefined;
+          return {
+            id: row.id,
+            eventId: row.eventId,
+            eventName: row.event.name,
+            email: shownEmail(row.email),
+            name: found?.full_name ?? null,
+            avatarUrl: found?.avatar_url ?? null,
+          };
+        })
+        .filter((row): row is TurnoutRow => row.email !== null),
+      total,
+      page: window.page,
+      pageSize: window.pageSize,
+      pageCount: window.pageCount,
+    };
+  });
+}
+
 /** The whole list for one event, for a spreadsheet: who is on it and whether they voted. Never when, and never how. */
 export async function listVotersForExport(ctx: TenantContext, eventId: string) {
   return withTenant(ctx, async (tx) => {

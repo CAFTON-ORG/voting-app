@@ -18,7 +18,15 @@ vi.mock("react", async (importOriginal) => ({
 }));
 void tenantMock;
 
-import { getCodeStanding, getPublicEvent, getVoterStanding, hasReceipt, writeBallot } from "./public";
+import {
+  countFunnelStep,
+  getCodeStanding,
+  rememberVoterProfile,
+  getPublicEvent,
+  getVoterStanding,
+  hasReceipt,
+  writeBallot,
+} from "./public";
 
 let a: TestTenant;
 let b: TestTenant;
@@ -233,6 +241,44 @@ describe("eligibility", () => {
     expect((await vote(event, ballotFor(event.contests), { code })).outcome).toBe("already_voted");
     expect(await getCodeStanding(a.organizationId, event.eventId, hashCode(event.eventId, code))).toBe("used");
     expect(await getCodeStanding(b.organizationId, event.eventId, hashCode(event.eventId, code))).toBe("unknown");
+  });
+});
+
+describe("journey counts", () => {
+  it("counts an open event's page into its own organization only, and never a draft's", async () => {
+    const draft = await buildEvent(a);
+    await countFunnelStep(draft.eventId, "page");
+    const live = await buildEvent(a);
+    await open(a, live.eventId);
+    await countFunnelStep(live.eventId, "page");
+    await countFunnelStep(live.eventId, "ballot");
+    const counts = (tenant: TestTenant) =>
+      state.db.withTenant(
+        tenant,
+        (tx) =>
+          tx.$queryRaw<{ event_id: string; step: string; count: number }[]>`
+          SELECT event_id::text, step, count FROM funnel_counts ORDER BY step`,
+      );
+    expect(await counts(a)).toEqual([
+      { event_id: live.eventId, step: "ballot", count: 1 },
+      { event_id: live.eventId, step: "page", count: 1 },
+    ]);
+    expect(await counts(b)).toEqual([]);
+  });
+});
+
+describe("voter profiles", () => {
+  it("keeps a voter's name and Google photo, updating them on the next vote", async () => {
+    const id = randomUUID();
+    await rememberVoterProfile({ id, email: "Pat@School.edu", name: "Pat", avatarUrl: "https://example.com/p.png" });
+    await rememberVoterProfile({ id, email: "pat@school.edu", name: "Pat Cruz", avatarUrl: "javascript:alert(1)" });
+    const row = await state.db.withUser(id, (tx) => tx.user.findUnique({ where: { id } }));
+    // The second photo was not a safe address, so the first is kept.
+    expect(row).toMatchObject({
+      email: "pat@school.edu",
+      fullName: "Pat Cruz",
+      avatarUrl: "https://example.com/p.png",
+    });
   });
 });
 

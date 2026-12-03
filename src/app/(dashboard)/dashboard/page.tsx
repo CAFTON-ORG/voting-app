@@ -36,7 +36,8 @@ export default async function DashboardPage() {
     canSeeActivity ? listRecentActivity(access, 6) : Promise.resolve([]),
     getLogoState(access),
   ]);
-  const { live, upcoming, ended, total, stats, daily } = dashboard;
+  const { live, upcoming, ended, total, stats, daily, previousBallots, byState } = dashboard;
+  const nextOpen = upcoming.find((e) => e.state === "scheduled" && e.opensAt);
   const everOpened = live.length > 0 || ended.length > 0;
   const steps = canCreate
     ? [
@@ -56,6 +57,14 @@ export default async function DashboardPage() {
         name={organization.name}
         siteUrl={publicSiteUrl(organization.slug)}
         stats={stats}
+        daily={daily}
+        previousBallots={previousBallots}
+        byState={byState}
+        nextOpening={
+          nextOpen?.opensAt
+            ? `Next opens ${new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: organization.timeZone }).format(nextOpen.opensAt)}`
+            : undefined
+        }
         action={
           canCreate ? (
             <Button

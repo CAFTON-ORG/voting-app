@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { after } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PublicShell } from "@/features/public-voting/components/public-shell";
-import { getPublicEvent } from "@/features/public-voting/repository/public";
+import { countFunnelStep, getPublicEvent } from "@/features/public-voting/repository/public";
 import { EventShowcase } from "@/features/voting-page/components/event-showcase";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function VotingPage({ params }: Props) {
   const event = await getPublicEvent((await params).slug);
   if (!event) notFound();
+  // For the platform's journey funnel: one more opening today, never who.
+  after(() => countFunnelStep(event.id, "page"));
   return (
     <PublicShell organization={event.organization} theme={event.page.theme}>
       <EventShowcase

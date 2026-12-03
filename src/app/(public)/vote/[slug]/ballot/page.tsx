@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
+import { after } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CircleCheck, CircleSlash, Clock, LogIn, PauseCircle, ShieldX, type LucideIcon } from "lucide-react";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { BallotForm } from "@/features/public-voting/components/ballot-form";
 import { PublicShell } from "@/features/public-voting/components/public-shell";
-import { getPublicEvent, getVoterStanding } from "@/features/public-voting/repository/public";
+import { countFunnelStep, getPublicEvent, getVoterStanding } from "@/features/public-voting/repository/public";
 import { missedOpening } from "@/features/events/rules/state";
 import { signOutAction } from "@/features/session/actions/session";
 import { getCurrentUser } from "@/lib/auth/dal";
@@ -23,6 +24,8 @@ export const metadata: Metadata = { title: "Ballot", robots: { index: false } };
 export default async function BallotPage({ params }: { params: Promise<{ slug: string }> }) {
   const event = await getPublicEvent((await params).slug);
   if (!event) notFound();
+  // For the platform's journey funnel: one more opening today, never who.
+  after(() => countFunnelStep(event.id, "ballot"));
   const back = <Button variant="outline" render={<Link href={`/vote/${event.slug}`}>Back to the event</Link>} />;
   const notice = (icon: LucideIcon, title: string, description: string, action = back) => (
     <Card>

@@ -11,6 +11,8 @@ vi.mock("react", async (importOriginal) => ({
 const who = vi.hoisted(() => ({ user: null as null | { id: string; email: string } }));
 vi.mock("@/lib/auth/dal", () => ({ getCurrentUser: async () => who.user }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+// Work after the response (saving the voter's name) runs at once here.
+vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => void task() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }) }));
 
 import { ballotFor, buildEvent, open } from "../../../../test/voting-fixture";

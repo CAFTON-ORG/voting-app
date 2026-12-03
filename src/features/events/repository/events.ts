@@ -145,6 +145,11 @@ export async function getDashboard(ctx: TenantContext, timeZone = "Asia/Manila")
       where: { organizationId: ctx.organizationId, votedAt: { gte: monthStart } },
     });
     const voters = await tx.voter.count({ where: { organizationId: ctx.organizationId, event: { deletedAt: null } } });
+    // Listed voters who have voted: a participation tied to a voter row. Counts only, never who voted how.
+    const listedVoted = await tx.participation.count({
+      where: { organizationId: ctx.organizationId, voterId: { not: null }, event: { deletedAt: null } },
+    });
+    const byState = await tx.event.groupBy({ by: ["state"], where: base, _count: { _all: true } });
     const rows = await tx.event.findMany({
       where: base,
       select: summarySelect,
@@ -161,11 +166,18 @@ export async function getDashboard(ctx: TenantContext, timeZone = "Asia/Manila")
     const days = await tx.$queryRaw<{ day: string; ballots: number }[]>`
       SELECT to_char(voted_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day, count(*)::int AS ballots
         FROM participations
-       WHERE organization_id = ${ctx.organizationId}::uuid AND voted_at > now() - interval '15 days'
+       WHERE organization_id = ${ctx.organizationId}::uuid AND voted_at > now() - interval '29 days'
        GROUP BY 1`;
+    const perDay = (day: string) => days.find((d) => d.day === day)?.ballots ?? 0;
+    const fourWeeks = lastDays(28, timeZone);
     return {
-      daily: lastDays(14, timeZone).map((day) => ({ day, ballots: days.find((d) => d.day === day)?.ballots ?? 0 })),
-      stats: { openEvents, upcomingEvents, ballotsThisMonth, voters },
+      daily: fourWeeks.slice(14).map((day) => ({ day, ballots: perDay(day) })),
+      /** Ballots in the 14 days before `daily`, to say how the last two weeks compare. */
+      previousBallots: fourWeeks.slice(0, 14).reduce((n, day) => n + perDay(day), 0),
+      stats: { openEvents, upcomingEvents, ballotsThisMonth, voters, listedVoted },
+      byState: Object.fromEntries(byState.map((row) => [row.state, row._count._all])) as Partial<
+        Record<EventState, number>
+      >,
       live: events.filter((e) => e.state === "open" || e.state === "paused"),
       upcoming: events
         .filter((e) => e.state === "draft" || e.state === "scheduled")

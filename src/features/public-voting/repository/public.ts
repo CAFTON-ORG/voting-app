@@ -9,7 +9,7 @@ import { planAllows } from "@/features/plans/rules/features";
 import { PLANS, planOf } from "@/features/plans/rules/plans";
 import { contactOf, parseSite } from "@/features/org-site/rules/site";
 import { publicMediaUrl } from "@/lib/storage";
-import { withPublic, withPublicSlug } from "@/server/tenant";
+import { withPublic, withPublicSlug, withSystem, withUser } from "@/server/tenant";
 
 const SLUG = /^[a-z0-9-]{3,60}$/;
 
@@ -163,4 +163,44 @@ export async function hasReceipt(organizationId: string, eventId: string, receip
     });
     return row !== null;
   });
+}
+
+/**
+ * Adds one to today's count of an event's page or ballot being opened, for the platform's journey funnel. A total per
+ * day, never who or when (see the insights migration). Never fails a page: a lost count is better than an error.
+ */
+export async function countFunnelStep(eventId: string, step: "page" | "ballot"): Promise<void> {
+  try {
+    await withSystem((tx) => tx.$executeRaw`SELECT count_funnel_step(${eventId}::uuid, ${step})`);
+  } catch {
+    // Counting is best effort.
+  }
+}
+
+/**
+ * Keeps a voter's name and Google photo, so their organization's "Who voted" list can show them. Only the profile row:
+ * nothing about the ballot. Best effort, like the journey counts.
+ */
+export async function rememberVoterProfile(voter: {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+}): Promise<void> {
+  try {
+    const avatarUrl =
+      voter.avatarUrl && voter.avatarUrl.startsWith("https://") && voter.avatarUrl.length <= 600
+        ? voter.avatarUrl
+        : null;
+    const fullName = voter.name?.trim() || null;
+    await withUser(voter.id, (tx) =>
+      tx.user.upsert({
+        where: { id: voter.id },
+        update: { fullName, ...(avatarUrl ? { avatarUrl } : {}) },
+        create: { id: voter.id, email: voter.email.toLowerCase(), fullName, avatarUrl },
+      }),
+    );
+  } catch {
+    // A missing name never stops a vote.
+  }
 }

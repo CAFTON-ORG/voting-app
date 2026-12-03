@@ -18,7 +18,7 @@ export function ChoicePhoto({ option, className }: { option: OptionView; classNa
   return (
     <span
       className={cn("relative flex aspect-[4/5] items-center justify-center overflow-hidden", className)}
-      style={photo ? undefined : { backgroundColor: "color-mix(in oklch, var(--primary) 9%, var(--muted))" }}
+      style={photo ? undefined : { backgroundColor: "color-mix(in oklab, var(--primary) 9%, var(--muted))" }}
     >
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element

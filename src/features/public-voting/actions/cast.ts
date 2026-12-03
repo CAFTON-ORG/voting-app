@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 
 import {
   ACCESS_CODE_LENGTH,
@@ -15,7 +16,7 @@ import { getPublishedResults, type EventResults } from "@/features/results/repos
 import { getCurrentUser } from "@/lib/auth/dal";
 import { checkLimit, rateLimit } from "@/server/rate-limit";
 
-import { getCodeStanding, getPublicEvent, hasReceipt, writeBallot } from "../repository/public";
+import { getCodeStanding, getPublicEvent, hasReceipt, rememberVoterProfile, writeBallot } from "../repository/public";
 import { OUTCOME_MESSAGE, submissionSchema, type CastOutcome } from "../rules/ballot";
 
 export type CastResult = { ok: true; receipt: string; castAt: string } | { ok: false; error: string };
@@ -117,6 +118,8 @@ export async function castBallotAction(slug: string, input: unknown): Promise<Ca
       error: OUTCOME_MESSAGE[outcome as Exclude<CastOutcome, "ok">] ?? "Your vote could not be recorded.",
     };
   revalidatePath(`/vote/${event.slug}`);
+  // Their name and photo for the organization's "Who voted" list, after the answer is sent.
+  if (user) after(() => rememberVoterProfile(user));
   return { ok: true, receipt: formatCode(receipt), castAt: new Date().toISOString() };
 }
 

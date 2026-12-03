@@ -317,3 +317,77 @@ export async function listAttention(): Promise<{ suspended: AdminOrganization[];
       .slice(0, 8),
   };
 }
+
+/** A period for the journey pages: the last 7, 30 or 90 days, or all time (null). */
+export type JourneyDays = 7 | 30 | 90 | null;
+
+export interface OrganizerStep {
+  step: "created" | "built" | "opened" | "voted" | "finalized" | "paid";
+  organizations: number;
+}
+
+/** Of the organizations created in the period, how many reached each step (each step includes the ones before). */
+export async function getOrganizerFunnel(days: JourneyDays): Promise<OrganizerStep[]> {
+  return withSystem(
+    (tx) => tx.$queryRaw<OrganizerStep[]>`SELECT step, organizations FROM admin_organizer_funnel(${days}::integer)`,
+  );
+}
+
+/** People who signed up in the period, and how many of them belong to an organization. */
+export async function getSignupFunnel(days: JourneyDays): Promise<{ signedUp: number; joined: number }> {
+  const rows = await withSystem(
+    (tx) => tx.$queryRaw<{ signed_up: number; joined: number }[]>`SELECT * FROM admin_signup_funnel(${days}::integer)`,
+  );
+  return { signedUp: rows[0]?.signed_up ?? 0, joined: rows[0]?.joined ?? 0 };
+}
+
+export interface VoterFunnelRow {
+  eventId: string | null;
+  eventName: string | null;
+  organizationName: string | null;
+  pageViews: number;
+  ballotViews: number;
+  ballots: number;
+}
+
+/** The voter journey in the period: the platform total first, then the events with the most page views. */
+export async function getVoterFunnel(
+  days: JourneyDays,
+  limit = 10,
+): Promise<{ total: VoterFunnelRow; events: VoterFunnelRow[] }> {
+  const rows = await withSystem(
+    (tx) =>
+      tx.$queryRaw<
+        {
+          event_id: string | null;
+          event_name: string | null;
+          organization_name: string | null;
+          page_views: number;
+          ballot_views: number;
+          ballots: number;
+        }[]
+      >`SELECT * FROM admin_voter_funnel(${days}::integer, ${limit}::integer)`,
+  );
+  const mapped = rows.map((r) => ({
+    eventId: r.event_id,
+    eventName: r.event_name,
+    organizationName: r.organization_name,
+    pageViews: r.page_views,
+    ballotViews: r.ballot_views,
+    ballots: r.ballots,
+  }));
+  const empty = { eventId: null, eventName: null, organizationName: null, pageViews: 0, ballotViews: 0, ballots: 0 };
+  return { total: mapped.find((r) => r.eventId === null) ?? empty, events: mapped.filter((r) => r.eventId !== null) };
+}
+
+/** New organizations, new people and ballots per day, oldest first. */
+export async function getDailyGrowth(
+  days: number,
+): Promise<{ day: string; organizations: number; users: number; ballots: number }[]> {
+  const rows = await withSystem(
+    (tx) =>
+      tx.$queryRaw<{ day: Date; organizations: number; users: number; ballots: number }[]>`
+      SELECT * FROM admin_daily_growth(${days}::integer)`,
+  );
+  return rows.map((r) => ({ ...r, day: r.day.toISOString().slice(0, 10) }));
+}

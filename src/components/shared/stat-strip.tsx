@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -10,6 +11,10 @@ export interface Stat {
   href?: string;
   /** Marks a hint that asks for attention. The words carry the meaning; the color only draws the eye. */
   tone?: "neutral" | "warning";
+  /** A small graphic under the figure: a trend line, a meter or a split by stage. */
+  visual?: ReactNode;
+  /** A line beside the figure, such as the change against the period before. */
+  trend?: ReactNode;
 }
 
 const COLUMNS: Record<number, string> = {
@@ -42,7 +47,10 @@ export function StatStrip({ items, label, className }: { items: Stat[]; label: s
             >
               {item.label}
             </span>
-            <span className="mt-1 block text-2xl font-semibold tracking-tight tabular-nums">{item.value}</span>
+            <span className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-2xl font-semibold tracking-tight tabular-nums">{item.value}</span>
+              {item.trend}
+            </span>
             {item.hint && (
               <span
                 className={cn(
@@ -56,17 +64,22 @@ export function StatStrip({ items, label, className }: { items: Stat[]; label: s
           </>
         );
         return (
-          <li key={item.label} className="bg-card min-w-0">
+          <li key={item.label} className="bg-card flex min-w-0 flex-col">
             {item.href ? (
               <Link
                 href={item.href}
-                className="hover:bg-accent/60 focus-visible:ring-ring block h-full p-3 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:p-5"
+                className={cn(
+                  "hover:bg-accent/60 focus-visible:ring-ring block p-3 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:p-5",
+                  item.visual ? "pb-2 sm:pb-3" : "h-full",
+                )}
               >
                 {body}
               </Link>
             ) : (
-              <div className="h-full p-3 sm:p-5">{body}</div>
+              <div className={cn("p-3 sm:p-5", item.visual ? "pb-2 sm:pb-3" : "h-full")}>{body}</div>
             )}
+            {/* Under the link, not in it: the graphic answers hover and keyboard focus itself. */}
+            {item.visual && <div className="mt-auto px-3 pb-3 sm:px-5 sm:pb-5">{item.visual}</div>}
           </li>
         );
       })}

@@ -6,6 +6,7 @@ import { CheckCircle2, Circle } from "lucide-react";
 import { CopyLink } from "@/components/shared/copy-link";
 import { DefinitionList } from "@/components/shared/definition-list";
 import { StatStrip } from "@/components/shared/stat-strip";
+import { Meter } from "@/components/shared/stat-visuals";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EventHero } from "@/features/events/components/event-hero";
@@ -90,6 +91,10 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
             label: "Ballots cast",
             value: formatNumber(event.ballots),
             hint: turnout === null ? ACCESS_INFO[event.access].label : `${turnout}% of the voter list`,
+            visual:
+              turnout === null ? undefined : (
+                <Meter label="Of the voter list" value={event.ballots} max={event.voterCount} />
+              ),
           },
           {
             label: "Questions",
