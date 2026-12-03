@@ -305,3 +305,43 @@ export async function lockEvent(tx: Tx, organizationId: string, eventId: string)
     WHERE organization_id = ${organizationId}::uuid AND id = ${eventId}::uuid FOR UPDATE`;
   return tx.event.findFirst({ where: { organizationId, id: eventId, deletedAt: null } });
 }
+
+export interface BallotTimeline {
+  /** Hours for a vote of two days or less, days for a longer one. */
+  unit: "hour" | "day";
+  /** Ballots per hour or day from the first ballot to the last, gaps included, in the organization's time zone. */
+  points: { at: string; ballots: number }[];
+  /** The busiest hour or day, if anyone voted. */
+  peak: { at: string; ballots: number } | null;
+}
+
+/**
+ * How ballots came in over an event's voting: counts of participations per hour or day. Counts only: participations
+ * hold who voted, never how, and ballots carry no time at all.
+ */
+export async function getBallotTimeline(
+  ctx: TenantContext,
+  eventId: string,
+  timeZone: string,
+): Promise<BallotTimeline> {
+  return withTenant(ctx, async (tx) => {
+    const span = await tx.$queryRaw<{ first: Date | null; last: Date | null }[]>`
+      SELECT min(voted_at) AS first, max(voted_at) AS last FROM participations
+       WHERE organization_id = ${ctx.organizationId}::uuid AND event_id = ${eventId}::uuid`;
+    const { first, last } = span[0] ?? { first: null, last: null };
+    if (!first || !last) return { unit: "hour", points: [], peak: null };
+    const unit = last.getTime() - first.getTime() <= 48 * 3_600_000 ? "hour" : "day";
+    const rows = await tx.$queryRaw<{ at: string; ballots: number }[]>`
+      SELECT to_char(g, ${unit === "hour" ? 'YYYY-MM-DD"T"HH24:00' : "YYYY-MM-DD"}) AS at,
+             (SELECT count(*)::int FROM participations p
+               WHERE p.organization_id = ${ctx.organizationId}::uuid AND p.event_id = ${eventId}::uuid
+                 AND date_trunc(${unit}, p.voted_at AT TIME ZONE ${timeZone}) = g) AS ballots
+        FROM generate_series(
+               date_trunc(${unit}, ${first}::timestamptz AT TIME ZONE ${timeZone}),
+               date_trunc(${unit}, ${last}::timestamptz AT TIME ZONE ${timeZone}),
+               ${unit === "hour" ? "1 hour" : "1 day"}::interval) g
+       ORDER BY g`;
+    const peak = rows.reduce<BallotTimeline["peak"]>((best, r) => (!best || r.ballots > best.ballots ? r : best), null);
+    return { unit, points: rows, peak };
+  });
+}

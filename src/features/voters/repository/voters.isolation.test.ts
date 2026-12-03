@@ -12,7 +12,7 @@ vi.mock("react", async (importOriginal) => ({
 }));
 
 import { buildEvent } from "../../../../test/voting-fixture";
-import { listTurnoutPage, listVotersPage, setCodes } from "./voters";
+import { getVoterInsights, listTurnoutPage, listVotersPage, setCodes } from "./voters";
 
 let a: TestTenant;
 let b: TestTenant;
@@ -86,6 +86,34 @@ describe("voters repository", () => {
       (tx) => tx.$queryRaw<unknown[]>`SELECT * FROM voter_profiles(${[voter]}::uuid[])`,
     );
     expect(other).toEqual([]);
+  });
+
+  it("sums turnout by domain, event and hour, for its own organization only", async () => {
+    const { eventId } = await buildEvent(a, "Insights vote");
+    await state.db.withTenant(a, async (tx) => {
+      for (const [key, email, at] of [
+        ["user:i1", "i1@campus.edu", "2026-12-02T02:10:00Z"],
+        ["user:i2", "i2@campus.edu", "2026-12-02T02:50:00Z"],
+        ["user:i3", "i3@mail.com", "2026-12-02T05:00:00Z"],
+      ])
+        await tx.participation.create({
+          data: { organizationId: a.organizationId, eventId, voterKey: key, email, votedAt: new Date(at) },
+        });
+    });
+    const insights = await getVoterInsights(a, "Asia/Manila");
+    expect(insights.byDomain).toEqual(
+      expect.arrayContaining([
+        { domain: "campus.edu", voters: 2 },
+        { domain: "mail.com", voters: 1 },
+      ]),
+    );
+    expect(insights.byEvent).toContainEqual({ name: "Insights vote", ballots: 3 });
+    // 10:10 and 10:50, then 13:00, in Manila.
+    expect(insights.byHour[10].ballots).toBeGreaterThanOrEqual(2);
+    expect(insights.byHour[13].ballots).toBeGreaterThanOrEqual(1);
+    expect(insights.byHour).toHaveLength(24);
+    const other = await getVoterInsights(b, "Asia/Manila");
+    expect(other).toMatchObject({ people: 0, ballots: 0, byDomain: [], byEvent: [] });
   });
 
   it("gives new codes to its own organization's voters only", async () => {

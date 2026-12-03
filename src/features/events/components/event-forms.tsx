@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Copy, UsersRound } from "lucide-react";
 
+import { ChipsField } from "@/components/shared/chips-field";
 import { ConfirmButton } from "@/components/shared/confirm-button";
 import { DateTimeField } from "@/components/shared/date-time-field";
 import { FormFeedback } from "@/components/shared/form-feedback";
@@ -161,13 +162,19 @@ export function EligibilityForm({
         hint={ACCESS_INFO[mode as AccessMode]?.hint}
       />
       {mode === "domain" && (
-        <TextField
+        <ChipsField
           label="Email domains"
           name="allowedDomains"
-          defaultValue={allowedDomains.join(", ")}
-          placeholder="school.edu, staff.school.edu"
+          defaultValue={allowedDomains}
+          prefix="@"
+          placeholder="school.edu"
+          hint="Type a domain and press Enter. Anyone signed in with an address there may vote."
           disabled={locked}
           error={state.fieldErrors?.allowedDomains}
+          normalize={(value) => value.trim().toLowerCase().replace(/^@/, "")}
+          validate={(value) =>
+            /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(value) ? null : "that is not a domain, such as school.edu"
+          }
         />
       )}
       <TextField
