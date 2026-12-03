@@ -114,7 +114,7 @@ export async function photoPlan(db, projectUrl) {
  * Points the imported events and choices at their copied photos. The "ballot is locked" trigger on options is paused
  * for this transaction only, as in the import: the picture of a finished choice is being restored, not edited.
  */
-export async function applyPhotoPaths(db, organizationId, copied) {
+export async function applyPhotoPaths(db, organizationId, copied, note = { from: OLD_BUCKET }) {
   await db.query("SELECT set_config('app.organization_id', $1, true)", [organizationId]);
   await db.exec("ALTER TABLE options DISABLE TRIGGER options_locked;");
   for (const item of copied) {
@@ -133,7 +133,7 @@ export async function applyPhotoPaths(db, organizationId, copied) {
   if (copied.length > 0)
     await db.query(
       "INSERT INTO audit_events (organization_id, action, entity, entity_id, data) VALUES ($1, 'organization.imported', 'organization', $2, $3)",
-      [organizationId, organizationId, JSON.stringify({ photos: copied.length, from: OLD_BUCKET })],
+      [organizationId, organizationId, JSON.stringify({ photos: copied.length, ...note })],
     );
   await db.exec("ALTER TABLE options ENABLE TRIGGER options_locked;");
   const off = await db.query("SELECT 1 FROM pg_trigger WHERE tgname = 'options_locked' AND tgenabled = 'D'");

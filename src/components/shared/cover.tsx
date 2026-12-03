@@ -46,7 +46,13 @@ export function Cover({
       {src && (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
+          <img
+            src={src}
+            alt=""
+            fetchPriority="high"
+            decoding="async"
+            className="absolute inset-0 -z-10 size-full object-cover"
+          />
           {/* A scrim, not a decoration: the text has to read on a bright photo. */}
           <div aria-hidden="true" className="absolute inset-0 -z-10 bg-black/35" />
           <div

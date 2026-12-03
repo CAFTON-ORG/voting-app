@@ -22,7 +22,7 @@ export function ChoicePhoto({ option, className }: { option: OptionView; classNa
     >
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+        <img src={photo} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
       ) : (
         <Logo aria-hidden="true" className="text-foreground/25 relative" style={{ height: "2.2em", width: "auto" }} />
       )}

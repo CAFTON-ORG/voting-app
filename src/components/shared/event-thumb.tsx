@@ -19,7 +19,7 @@ export function EventThumb({ theme, cover, className }: { theme: string; cover?:
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+        <img src={src} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
       ) : (
         <Logo size={34} className="text-foreground/25" />
       )}

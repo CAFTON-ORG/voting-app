@@ -115,7 +115,7 @@ export function Presentation({
                       <span className="bg-muted flex aspect-[4/5] max-h-[38svh] w-full items-center justify-center">
                         {photo ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={photo} alt="" className="size-full object-cover" />
+                          <img src={photo} alt="" decoding="async" className="size-full object-cover" />
                         ) : (
                           <span aria-hidden="true" className="text-muted-foreground text-5xl font-semibold">
                             {getInitials(winner.name)}

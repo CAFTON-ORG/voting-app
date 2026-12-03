@@ -21,7 +21,7 @@ export function UserAvatar({
 }) {
   return (
     <Avatar size={size} className={className}>
-      {src && <AvatarImage src={src} alt="" referrerPolicy="no-referrer" />}
+      {src && <AvatarImage src={src} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" />}
       <AvatarFallback className="bg-muted text-foreground font-medium">{getInitials(name, email)}</AvatarFallback>
     </Avatar>
   );

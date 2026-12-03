@@ -31,7 +31,12 @@ The organization's name, address, plan and the events to import are constants at
    key again. Supabase Storage copies each file from the old `candidate-media` bucket to `voting-media` as
    `<organization id>/cover-<event id>-legacy.<ext>` or `…/option-<choice id>-legacy.<ext>`, and the new paths are
    saved. The originals stay in `candidate-media`. A second run copies only what is still missing.
-8. **Go live:** point the domain at this app and sign in as an old admin to check. Old links
+8. **Shrink the photos:** the copies are the first app's full-size files (2 MB each on average), which made pages with
+   many choices slow. Run `node scripts/legacy/compress-photos.mjs` (dry run: prints the sizes), then with `--commit`
+   (needs `SUPABASE_SERVICE_ROLE_KEY` for that run). Each becomes a WebP of the size the app's own uploads use (choices
+   1000 px, covers 1600 px, under 900 KB, cached for a year). The large copies are removed from `voting-media`; the
+   originals stay in `candidate-media`.
+9. **Go live:** point the domain at this app and sign in as an old admin to check. Old links
    (`/events/<event>`, `/events/<event>/vote`, `/admin/login`) redirect (`next.config.ts`).
 
 ## Mapping
