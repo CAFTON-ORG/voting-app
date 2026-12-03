@@ -10,6 +10,7 @@ import { Meter } from "@/components/shared/stat-visuals";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EventHero } from "@/features/events/components/event-hero";
+import { getBallotTimeline } from "@/features/events/repository/events";
 import { ScheduleForm } from "@/features/events/components/event-forms";
 import { OpeningNotes } from "@/features/events/components/opening-notes";
 import { ACCESS_INFO, RESULTS_INFO } from "@/features/events/rules/methods";
@@ -26,6 +27,17 @@ import { loadEvent } from "./load";
 
 export const metadata: Metadata = { title: "Event" };
 
+/** "3 h 56 min", "2 days 4 h": how long something ran, in the largest units that fit. */
+function duration(from: Date, to: Date) {
+  const minutes = Math.max(0, Math.round((to.getTime() - from.getTime()) / 60_000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const rest = minutes % 60;
+  if (days > 0) return `${days} day${days === 1 ? "" : "s"}${hours ? ` ${hours} h` : ""}`;
+  if (hours > 0) return `${hours} h${rest ? ` ${rest} min` : ""}`;
+  return `${rest} min`;
+}
+
 export default async function EventOverviewPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { access, event } = await loadEvent(params);
   const zone = access.organization.timeZone;
@@ -40,6 +52,10 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
   const moment = (date: Date | null) => (date ? formatMoment(date, zone) : "Not set");
   const canSchedule = can(access.role, "events:run") && (isEditable(event.state) || isLive(event.state));
 
+  const timeline = event.ballots > 0 ? await getBallotTimeline(access, event.id, zone) : undefined;
+  // How long voting ran, once it has ended.
+  const ranFor =
+    hasEnded(event.state) && event.opensAt && event.closesAt ? duration(event.opensAt, event.closesAt) : null;
   const url = publicEventUrl(event.slug);
   const qr = await QRCode.toDataURL(url, { margin: 1, width: 480 });
 
@@ -57,9 +73,20 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
             {
               label: "Who may vote",
               value:
-                event.access === "domain"
-                  ? event.allowedDomains.map((d) => `@${d}`).join(", ")
-                  : ACCESS_INFO[event.access].label,
+                event.access === "domain" ? (
+                  <span className="flex flex-wrap gap-1.5">
+                    {event.allowedDomains.map((d) => (
+                      <span
+                        key={d}
+                        className="bg-muted inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium"
+                      >
+                        @{d}
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  ACCESS_INFO[event.access].label
+                ),
             },
             { label: "Results", value: RESULTS_INFO[event.resultsVisibility].label },
             { label: "Quorum", value: event.quorum ? `${event.quorum} ballots` : "None" },
@@ -77,6 +104,9 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
         opensAt={event.opensAt}
         closesAt={event.closesAt}
         timeZone={zone}
+        ballots={event.ballots}
+        timeline={timeline}
+        dates={{ createdAt: event.createdAt, finalizedAt: event.finalizedAt }}
         action={
           hasEnded(event.state) &&
           can(access.role, "results:read") && (
@@ -102,6 +132,17 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
             hint: `${event.contests.reduce((n, c) => n + c.options.filter((o) => !o.withdrawn).length, 0)} choices`,
             href: `/events/${event.id}/builder`,
           },
+          ...(ranFor
+            ? [
+                {
+                  label: "Voting time",
+                  value: ranFor,
+                  hint: timeline?.peak
+                    ? `Busiest ${timeline.unit}: ${timeline.peak.ballots} ballots`
+                    : "From opening to closing",
+                },
+              ]
+            : []),
           ...(listed
             ? [
                 {

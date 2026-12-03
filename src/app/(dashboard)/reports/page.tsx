@@ -3,6 +3,7 @@ import { ChartColumn } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { RankedBars } from "@/components/shared/ranked-bars";
 import { Sparkline } from "@/components/shared/sparkline";
 import { StatStrip } from "@/components/shared/stat-strip";
 import { Meter } from "@/components/shared/stat-visuals";
@@ -62,6 +63,23 @@ export default async function ReportsPage() {
           },
         ]}
       />
+      {rows.length > 1 && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Ballots by event</CardTitle>
+            <CardDescription>Every event that is not a draft, most ballots first.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <RankedBars
+              label="Ballots"
+              data={[...rows]
+                .sort((x, y) => y.ballots - x.ballots)
+                .slice(0, 12)
+                .map((r) => ({ name: r.name, value: r.ballots }))}
+            />
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Turnout by event</CardTitle>

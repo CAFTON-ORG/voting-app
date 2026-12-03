@@ -10,6 +10,7 @@ import { publicMediaUrl } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
 import type { EventResults } from "../repository/results";
+import { ContestInsights } from "./contest-insights";
 
 type Contest = EventResults["contests"][number];
 type Option = Contest["result"]["options"][number];
@@ -84,6 +85,23 @@ export function ResultsView({ results }: { results: EventResults }) {
                   There is a tie for a winning place. Break it by your organization&apos;s own rule.
                 </p>
               )}
+              {!motion &&
+                (contest.method === "single" || contest.method === "multiple" || contest.method === "ranked") && (
+                  <ContestInsights
+                    options={[...result.options]
+                      .sort((a, b) => b.votes - a.votes)
+                      .map((option) => ({
+                        id: option.id,
+                        name: option.name,
+                        votes: option.votes,
+                        share: option.share,
+                        winner: option.winner,
+                        photo: publicMediaUrl(contest.images[option.id]),
+                      }))}
+                    answered={result.answered}
+                    tie={result.tie}
+                  />
+                )}
               <ol className="divide-y border-y">
                 {result.options.map((option) => {
                   // With a threshold, the verdict above says what happened; no choice is crowned.

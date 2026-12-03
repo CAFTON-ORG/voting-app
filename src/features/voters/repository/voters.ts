@@ -191,3 +191,57 @@ export async function setCodes(
        WHERE v.organization_id = ${organizationId}::uuid AND v.id = n.id`;
   }
 }
+
+export interface VoterInsights {
+  /** Different people (or codes) who voted, across every event. */
+  people: number;
+  /** Ballots cast, across every event. */
+  ballots: number;
+  /** Voters by the domain of their address, most first; the rest folded into "other". */
+  byDomain: { domain: string; voters: number }[];
+  /** Ballots per event, most first. */
+  byEvent: { name: string; ballots: number }[];
+  /** Ballots by hour of the day (0 to 23) in the organization's time zone. */
+  byHour: { hour: number; ballots: number }[];
+}
+
+/**
+ * What the organization's turnout looks like as a whole: counts only, never who voted how (participations are never
+ * linked to ballots) and never a person's exact time.
+ */
+export async function getVoterInsights(ctx: TenantContext, timeZone: string): Promise<VoterInsights> {
+  return withTenant(ctx, async (tx) => {
+    const totals = await tx.$queryRaw<{ people: number; ballots: number }[]>`
+      SELECT count(DISTINCT voter_key)::int AS people, count(*)::int AS ballots
+        FROM participations p JOIN events e ON e.organization_id = p.organization_id AND e.id = p.event_id
+       WHERE p.organization_id = ${ctx.organizationId}::uuid AND e.deleted_at IS NULL`;
+    const domains = await tx.$queryRaw<{ domain: string; voters: number }[]>`
+      SELECT split_part(p.email, '@', 2) AS domain, count(DISTINCT p.email)::int AS voters
+        FROM participations p JOIN events e ON e.organization_id = p.organization_id AND e.id = p.event_id
+       WHERE p.organization_id = ${ctx.organizationId}::uuid AND e.deleted_at IS NULL
+         AND p.email IS NOT NULL AND p.email NOT LIKE '%@erased.invalid'
+       GROUP BY 1 ORDER BY 2 DESC, 1`;
+    const events = await tx.$queryRaw<{ name: string; ballots: number }[]>`
+      SELECT e.name, count(*)::int AS ballots
+        FROM participations p JOIN events e ON e.organization_id = p.organization_id AND e.id = p.event_id
+       WHERE p.organization_id = ${ctx.organizationId}::uuid AND e.deleted_at IS NULL
+       GROUP BY e.id, e.name ORDER BY 2 DESC, 1 LIMIT 8`;
+    const hours = await tx.$queryRaw<{ hour: number; ballots: number }[]>`
+      SELECT extract(hour FROM p.voted_at AT TIME ZONE ${timeZone})::int AS hour, count(*)::int AS ballots
+        FROM participations p JOIN events e ON e.organization_id = p.organization_id AND e.id = p.event_id
+       WHERE p.organization_id = ${ctx.organizationId}::uuid AND e.deleted_at IS NULL
+       GROUP BY 1`;
+    const top = domains.slice(0, 5);
+    const other = domains.slice(5).reduce((n, d) => n + d.voters, 0);
+    return {
+      people: totals[0]?.people ?? 0,
+      ballots: totals[0]?.ballots ?? 0,
+      byDomain: other > 0 ? [...top, { domain: "other", voters: other }] : top,
+      byEvent: events,
+      byHour: Array.from({ length: 24 }, (_, hour) => ({
+        hour,
+        ballots: hours.find((h) => h.hour === hour)?.ballots ?? 0,
+      })),
+    };
+  });
+}

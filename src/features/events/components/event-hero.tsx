@@ -2,12 +2,14 @@ import { CalendarClock, Check } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Countdown } from "@/components/shared/countdown";
+import { Sparkline } from "@/components/shared/sparkline";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card } from "@/components/ui/card";
 import { formatMoment } from "@/lib/time-zone";
 import { cn } from "@/lib/utils";
 
 import { missedOpening, STATE_DISPLAY } from "../rules/state";
+import type { BallotTimeline } from "../repository/events";
 import type { EventState } from "../types/core";
 
 const STEPS = [
@@ -19,6 +21,7 @@ const STEPS = [
 ];
 
 const AT: Record<EventState, number> = { draft: 0, scheduled: 1, open: 2, paused: 2, closed: 3, finalized: 5 };
+const at0 = (state: EventState) => AT[state];
 
 const HEADLINE: Record<EventState, string> = {
   draft: "Build your ballot, then open voting",
@@ -36,6 +39,9 @@ export function EventHero({
   closesAt,
   timeZone,
   action,
+  ballots = 0,
+  timeline,
+  dates,
 }: {
   /** The next thing to do once there is no clock to watch, such as opening the results. */
   action?: ReactNode;
@@ -43,7 +49,29 @@ export function EventHero({
   opensAt: Date | null;
   closesAt: Date | null;
   timeZone: string;
+  /** Ballots cast so far. */
+  ballots?: number;
+  /** How the ballots came in, drawn once there is no clock to watch. */
+  timeline?: BallotTimeline;
+  /** When each stage was reached, shown under it in the track. */
+  dates?: { createdAt: Date; finalizedAt: Date | null };
 }) {
+  const day = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone });
+  const reached: (Date | null)[] = [
+    dates?.createdAt ?? null,
+    opensAt && at0(state) >= 1 ? opensAt : null,
+    opensAt && at0(state) >= 2 ? opensAt : null,
+    closesAt && at0(state) >= 3 ? closesAt : null,
+    dates?.finalizedAt ?? null,
+  ];
+  const pointLabel = (at: string) =>
+    timeline?.unit === "hour"
+      ? new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", hour: "numeric", timeZone: "UTC" }).format(
+          new Date(`${at}:00Z`),
+        )
+      : new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" }).format(
+          new Date(`${at}T00:00:00Z`),
+        );
   const missed = missedOpening({ state, opensAt });
   const next =
     state === "scheduled" && opensAt && !missed
@@ -80,6 +108,29 @@ export function EventHero({
         </div>
         {next ? (
           <Countdown target={next.at.toISOString()} label={next.label} variant="tiles" className="w-full lg:w-80" />
+        ) : timeline && timeline.points.length > 1 ? (
+          // Once the clock has stopped: what came in, and how.
+          <div className="bg-muted/50 grid w-full gap-3 rounded-xl p-4 lg:w-96">
+            <div className="flex items-start justify-between gap-3">
+              <div className="grid gap-0.5">
+                <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">Ballots</p>
+                <p className="font-mono text-3xl font-semibold tracking-tight tabular-nums">{ballots}</p>
+              </div>
+              {action}
+            </div>
+            <Sparkline
+              label={`Ballots per ${timeline.unit}`}
+              unit=" ballots"
+              data={timeline.points.map((p) => ({ label: pointLabel(p.at), value: p.ballots }))}
+            />
+            {timeline.peak && (
+              <p className="text-muted-foreground text-xs">
+                Busiest {timeline.unit}:{" "}
+                <span className="text-foreground font-medium">{pointLabel(timeline.peak.at)}</span>,{" "}
+                {timeline.peak.ballots} ballots
+              </p>
+            )}
+          </div>
         ) : (
           action
         )}
@@ -114,6 +165,11 @@ export function EventHero({
                   <span className={cn("truncate", !current && "hidden sm:inline")}>{step.label}</span>
                   {done && <span className="sr-only">(done)</span>}
                 </span>
+                {reached[index] && (done || current) && (
+                  <span className="text-muted-foreground hidden text-xs tabular-nums sm:block">
+                    {day.format(reached[index]!)}
+                  </span>
+                )}
               </li>
             );
           })}

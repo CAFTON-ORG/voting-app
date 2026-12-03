@@ -12,6 +12,7 @@ vi.mock("react", async (importOriginal) => ({
 }));
 
 import {
+  getBallotTimeline,
   advanceEvents,
   countOpenEvents,
   getDashboard,
@@ -53,5 +54,29 @@ describe("events repository", () => {
     expect(await state.db.withTenant(b, (tx) => lockEvent(tx, a.organizationId, eventId))).toBeNull();
     await state.db.withSystem((tx) => advanceEvents(tx));
     expect(await countOpenEvents(a)).toBe(1);
+  });
+
+  it("draws how ballots came in, per hour, for its own organization only", async () => {
+    const { eventId } = await buildEvent(a);
+    await state.db.withTenant(a, async (tx) => {
+      for (const [key, at] of [
+        ["user:t1", "2026-12-02T02:10:00Z"],
+        ["user:t2", "2026-12-02T02:40:00Z"],
+        ["user:t3", "2026-12-02T04:05:00Z"],
+      ])
+        await tx.participation.create({
+          data: { organizationId: a.organizationId, eventId, voterKey: key, votedAt: new Date(at) },
+        });
+    });
+    const timeline = await getBallotTimeline(a, eventId, "Asia/Manila");
+    expect(timeline.unit).toBe("hour");
+    // 10:00, 11:00 (none) and 12:00 in Manila: the quiet hour is kept, so the line shows the lull.
+    expect(timeline.points).toEqual([
+      { at: "2026-12-02T10:00", ballots: 2 },
+      { at: "2026-12-02T11:00", ballots: 0 },
+      { at: "2026-12-02T12:00", ballots: 1 },
+    ]);
+    expect(timeline.peak).toEqual({ at: "2026-12-02T10:00", ballots: 2 });
+    expect(await getBallotTimeline(b, eventId, "Asia/Manila")).toEqual({ unit: "hour", points: [], peak: null });
   });
 });

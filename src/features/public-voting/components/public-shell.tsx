@@ -53,17 +53,17 @@ export function PublicFooter({
   const year = new Date().getFullYear();
   return (
     <footer
-      className="text-foreground @container relative isolate overflow-hidden bg-[var(--footer-light)] dark:bg-[var(--footer-dark)]"
+      className="text-foreground @container relative isolate overflow-hidden border-t bg-[var(--footer-light)] dark:border-t-0 dark:bg-[var(--footer-dark)]"
       style={
         {
           // A soft wash of the theme in light mode, the theme deepened towards black in dark mode.
-          "--footer-light": `color-mix(in oklab, ${themeOf(theme).primary} 12%, oklch(0.985 0 0))`,
+          "--footer-light": `color-mix(in oklab, ${themeOf(theme).primary} 5%, oklch(0.99 0 0))`,
           "--footer-dark": `color-mix(in oklab, ${themeOf(theme).primary} 30%, oklch(0.11 0 0))`,
         } as CSSProperties
       }
     >
       <FooterLight tint="var(--primary)" />
-      <div className="relative mx-auto grid max-w-5xl gap-10 px-4 pt-16 pb-20 sm:px-6 @3xl:pb-32">
+      <div className="relative mx-auto grid max-w-5xl gap-10 px-4 pt-16 pb-10 sm:px-6">
         <div className="grid gap-10 @2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <div className="grid content-start gap-4">
             <span className="flex items-center gap-3">
