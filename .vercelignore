@@ -1,0 +1,10 @@
+# Never uploaded to Vercel: secrets, local databases, builds and local media.
+.env
+.env.*
+!.env.example
+.local-db
+.local-media
+.next
+.next-*
+node_modules
+coverage

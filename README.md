@@ -1,36 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Voting SaaS
 
-## Getting Started
+Online voting for any kind of vote: student elections, pageants, awards, board elections, resolutions, contest scoring
+and polls. Each organization gets a dashboard, a public website and a voting page per event. Built on the same
+architecture as booking-saas: Next.js 16, Prisma and Postgres, multi-tenant.
 
-First, run the development server:
+## Try it on your computer (nothing to sign up for)
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm dev:local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000> (add `-- --port=3111` if 3000 is taken). You are signed in as a built-in "Dev Preview"
+user (`dev@voting.local`) with a real Postgres engine (PGlite) saving to `.local-db`. Start clean with
+`pnpm dev:local -- --reset`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Open `/dashboard`, then name your organization.
+2. **Events**, New event: pick a starting point. In the **Ballot editor**, drag questions in and add choices.
+3. Open voting, then open `/vote/<event-address>` and vote.
+4. Close voting to seal the ballots, see **Results** and print the record to sign.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Choice photos you upload in this mode are kept in `.local-media`.
 
-## Learn More
+This mode is for testing only.
 
-To learn more about Next.js, take a look at the following resources:
+## Scripts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Command          | What it does                                                         |
+| ---------------- | -------------------------------------------------------------------- |
+| `pnpm dev:local` | Local database plus the app                                          |
+| `pnpm verify`    | Lint, types, tests and a production build                            |
+| `pnpm test`      | Tests only (in-memory database)                                      |
+| `pnpm db:deploy` | Check `DIRECT_URL` is this app's own database, then apply migrations |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## How it is organised
 
-## Deploy on Vercel
+`src/features/<module>/` holds one module each, in the same layers. Modules: `tenancy`, `session`, `admin`, `plans`,
+`events`, `nominations`, `voters`, `public-voting`, `results`, `org-site`, `voting-page`, `notifications`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Rules that matter: [AGENTS.md](AGENTS.md). Decisions: [docs/adr](docs/adr). Deploying: [docs/going-live.md](docs/going-live.md).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Beyond the vote itself
+
+- **Nominations:** while an event is a draft, the people who may vote can put names forward; the organizer accepts or
+  declines each one before it appears on the ballot. Not available with access codes, since nobody signs in.
+- **Motions:** a pass threshold per yes-or-no question (majority, two thirds, three quarters; abstentions not counted)
+  and a quorum per event, both locked once voting opens.
+- **Voter emails:** invitations, reminders and the results to a voter list. Needs `RESEND_API_KEY` and `MAIL_FROM`; the
+  scheduled job sends what is queued.
+- **After the count:** a screen to announce winners on a projector, a printable record with signature lines, CSV
+  downloads, a copy of the event for next time, and erasing names and emails once results are final.
+
+## Not built yet
+
+Weighted or proxy voting, judge panels with criteria, paid plans and online billing, a subdomain or custom domain per
+organization, SMS, and moving data from the earlier app.

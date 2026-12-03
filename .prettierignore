@@ -1,0 +1,12 @@
+.next
+.next-preview
+.next-rehearsal
+node_modules
+pnpm-lock.yaml
+next-env.d.ts
+# shadcn-generated; formatted by the CLI, not by us
+src/components/ui
+playwright-report
+test-results
+src/generated
+.claude

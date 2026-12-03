@@ -1,62 +1,50 @@
 import type { NextConfig } from "next";
 
+import { RESERVED } from "./src/features/tenancy/rules/slug";
+
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // Browsers ignore HSTS over plain http, so this is safe in development too.
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+];
+
 const nextConfig: NextConfig = {
+  // Lets a second dev server (the local demo, tests) run beside the main one without fighting over the build folder.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  poweredByHeader: false,
   experimental: {
-    // Next's client-side router cache otherwise reuses a dynamic page's
-    // last render for up to 30s on back/forward navigation - so a voter
-    // who submits a ballot and then hits Back could be shown the same
-    // "cast your vote" form they just used, even though a real resubmit
-    // is correctly rejected server-side (the cache only affects what's
-    // painted, never the actual authorization check). Zero disables that
-    // reuse for every dynamic route, so "have I already voted"/"is this
-    // still open" is always re-checked fresh - worth the small perceived-
-    // speed cost everywhere else for an app where stale state like that
-    // is actively misleading, not just a minor staleness.
-    staleTimes: {
-      dynamic: 0,
-    },
-    serverActions: {
-      // Next's default Server Action body limit is 1MB - well under
-      // validateCandidatePhoto's own 10MB cap (src/lib/storage/candidate-photo.ts),
-      // so a photo passing the client-side size check could still get
-      // rejected by the framework itself before ever reaching that
-      // validation or its friendly error message, surfacing as an
-      // uncaught error instead. A little headroom over 10MB accounts for
-      // FormData/multipart overhead on top of the raw file bytes.
-      bodySizeLimit: "11mb",
-    },
+    // Keep a page the person has already opened for 30 seconds in the browser, so going back to it, or clicking between
+    // pages of the dashboard, shows it at once. Every save revalidates, which clears it, so nothing shown is stale after a change.
+    staleTimes: { dynamic: 30 },
   },
-  images: {
-    // Candidate photos are served from this project's Supabase Storage
-    // public bucket (see src/lib/storage/candidate-photo.ts) — restricted
-    // to that exact path prefix, not a wildcard on the whole project,
-    // since nothing else on the project's storage should be optimized/
-    // proxied through next/image.
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "*.supabase.co",
-        pathname: "/storage/v1/object/public/candidate-media/**",
-      },
-    ],
+  // Links shared by the first voting app, which this app took over (scripts/legacy): its event pages were
+  // /events/<event address> and /events/<event address>/vote, and its admins signed in at /admin/login. Here /events/<id>
+  // is the dashboard, so only an address that is not an id (the first app's slugs) is sent to the event's public page.
+  async redirects() {
+    const oldEvent = ":slug((?!new$)(?![0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$)[a-z0-9-]{3,60})";
+    return [
+      { source: `/events/${oldEvent}`, destination: "/vote/:slug", permanent: true },
+      { source: `/events/${oldEvent}/vote`, destination: "/vote/:slug", permanent: true },
+      { source: "/admin/login", destination: "/sign-in", permanent: true },
+      { source: "/admin/accept-invitation", destination: "/sign-in", permanent: true },
+    ];
   },
+  // Baseline security headers — safe defaults for any deployment. Extend per app.
+  // A Content-Security-Policy is deliberately not set here: a useful one needs
+  // per-request nonces (see the Next.js CSP guide) and is specific to each app.
   async headers() {
     return [
-      {
-        source: "/:path*",
-        headers: [
-          // Clickjacking protection - this is a voting app, and a "Vote
-          // Now" button is exactly the kind of one-click sensitive action
-          // a UI-redressing attack (an invisible iframe of this site over
-          // a decoy page) targets. frame-ancestors is the modern
-          // equivalent; X-Frame-Options stays for older browsers that
-          // don't read CSP.
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        ],
-      },
+      { source: "/(.*)", headers: securityHeaders },
+      // Everything refuses to be framed except the public website and event pages (embedded on another site).
+      // The CSP frame-ancestors in proxy.ts is the precise rule; this covers browsers that only read X-Frame-Options.
+      // Pages of more than one segment, except an event's own page.
+      { source: "/((?!vote/[^/]+/?$)[^/]+/.+)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
+      // The home page and every app page at the top level. An organization's website (/<slug>) is not in this list.
+      { source: "/", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
+      { source: `/:first(${[...RESERVED].join("|")})`, headers: [{ key: "X-Frame-Options", value: "DENY" }] },
+      { source: "/vote/:slug/:step+", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
     ];
   },
 };
