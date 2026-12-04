@@ -171,7 +171,7 @@ export default async function DashboardPage() {
               </CardHeader>
               <CardContent>
                 {/* A phone swipes through them in one row instead of scrolling past four rows of cards. */}
-                <ul className="-mx-(--card-spacing) flex snap-x snap-mandatory scroll-px-(--card-spacing) gap-3 overflow-x-auto px-(--card-spacing) pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 md:grid-cols-4 [&::-webkit-scrollbar]:hidden">
+                <ul className="-mx-(--card-spacing) flex snap-x snap-mandatory scroll-px-(--card-spacing) [scrollbar-width:none] gap-3 overflow-x-auto px-(--card-spacing) pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 md:grid-cols-4 [&::-webkit-scrollbar]:hidden">
                   {TEMPLATES.filter((t) => t.id !== "blank").map((template) => (
                     <li key={template.id} className="grid w-40 shrink-0 snap-start sm:w-auto">
                       <Link

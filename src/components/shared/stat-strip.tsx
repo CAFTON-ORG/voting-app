@@ -38,7 +38,11 @@ export function StatStrip({ items, label, className }: { items: Stat[]; label: s
     // The gap shows the border color between cells, which draws the rules at every width.
     <ul
       aria-label={label}
-      className={cn("bg-border grid gap-px overflow-hidden rounded-xl border", roomy ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" : COLUMNS[items.length], className)}
+      className={cn(
+        "bg-border grid gap-px overflow-hidden rounded-xl border",
+        roomy ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" : COLUMNS[items.length],
+        className,
+      )}
     >
       {items.map((item) => {
         const body = (
