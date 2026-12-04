@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 
+import { CenterCurrentTab } from "@/components/shared/center-current-tab";
 import { TabCount } from "@/components/shared/tab-count";
 import { cn } from "@/lib/utils";
 
@@ -16,8 +17,9 @@ export type SegmentedItem = {
 /**
  * The dashboard's one tab style: a muted track with the selected tab raised on it, like Board | Table
  * or All | Draft | Overdue. They are real links, so the view lives in the URL (shareable, Back works)
- * and it needs no JavaScript. The inactive text is deliberately darker than `text-muted-foreground`,
- * which fails WCAG AA on the muted track in light mode. A long set scrolls sideways on a phone.
+ * and they work before the page is interactive. The inactive text is deliberately darker than `text-muted-foreground`,
+ * which fails WCAG AA on the muted track in light mode. A long set scrolls sideways on a phone, with the current tab
+ * brought into view so it is never cut off at the edge.
  */
 export function SegmentedNav({
   label,
@@ -50,6 +52,7 @@ export function SegmentedNav({
           {count !== undefined && <TabCount n={count} />}
         </Link>
       ))}
+      <CenterCurrentTab current={items.findIndex((item) => item.active)} />
     </nav>
   );
 }

@@ -242,7 +242,7 @@ export function BallotEditor({
               </span>
             )}
           </span>
-          <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+          <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
             <Button type="button" variant="ghost" className="max-lg:hidden" onClick={() => setNoPreview(!noPreview)}>
               {noPreview ? <PanelRightOpen aria-hidden="true" /> : <PanelRightClose aria-hidden="true" />}

@@ -7,7 +7,7 @@ import { useSidebar } from "./sidebar-context";
 
 /**
  * The collapse/expand control, placed where dashboards conventionally put it: the
- * leading edge of the app bar, next to the page title. Desktop only; phones get
+ * leading edge of the app bar, next to the page title. From `lg` only; phones and tablets get
  * the menu button that opens the drawer (see `mobile-nav.tsx`).
  */
 export function SidebarTrigger() {
@@ -25,7 +25,7 @@ export function SidebarTrigger() {
             aria-label={label}
             aria-expanded={!collapsed}
             aria-keyshortcuts="Control+B Meta+B"
-            className="max-md:hidden"
+            className="max-lg:hidden"
           />
         }
       >

@@ -85,7 +85,7 @@ export default async function DashboardPage() {
       />
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
-        <div className="flex flex-col gap-6 xl:col-span-2">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
           {remaining.length > 0 && !everOpened && (
             <Card>
               <CardHeader>
@@ -170,9 +170,10 @@ export default async function DashboardPage() {
                 <CardDescription>Each starting point comes with its questions ready.</CardDescription>
               </CardHeader>
               <CardContent>
-                <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                {/* A phone swipes through them in one row instead of scrolling past four rows of cards. */}
+                <ul className="-mx-(--card-spacing) flex snap-x snap-mandatory scroll-px-(--card-spacing) [scrollbar-width:none] gap-3 overflow-x-auto px-(--card-spacing) pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 md:grid-cols-4 [&::-webkit-scrollbar]:hidden">
                   {TEMPLATES.filter((t) => t.id !== "blank").map((template) => (
-                    <li key={template.id} className="grid">
+                    <li key={template.id} className="grid w-40 shrink-0 snap-start sm:w-auto">
                       <Link
                         href={`/events/new?start=${template.id}`}
                         className="group bg-card shadow-card focus-visible:ring-ring flex flex-col overflow-hidden rounded-xl transition-shadow hover:shadow-[0_0_0_1px_var(--border),0_8px_24px_-12px_oklch(0_0_0/0.18)] focus-visible:ring-2 focus-visible:outline-none"

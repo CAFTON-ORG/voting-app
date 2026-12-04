@@ -15,7 +15,7 @@ export function MobileNav() {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger render={<Button variant="ghost" size="icon" aria-label="Open navigation" className="md:hidden" />}>
+      <SheetTrigger render={<Button variant="ghost" size="icon" aria-label="Open navigation" className="lg:hidden" />}>
         <Menu aria-hidden="true" />
       </SheetTrigger>
       <SheetContent side="left" className="bg-sidebar text-sidebar-foreground w-72 border-0 p-0">

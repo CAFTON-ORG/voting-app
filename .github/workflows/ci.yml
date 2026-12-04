@@ -4,13 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+    # "closed" is only for the merged message on Discord; the checks skip it.
+    types: [opened, synchronize, reopened, closed]
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A merge gets its own group, so it never cancels the checks of the push before it.
+  group: ci-${{ github.ref }}-${{ github.event.action == 'closed' && 'closed' || 'run' }}
   cancel-in-progress: true
 
 jobs:
   verify:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -25,3 +29,94 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  # Discord messages for pull requests: opened, checks passed or failed, merged. They never fail the run, and they
+  # skip quietly when the DISCORD_WEBHOOK_URL secret is missing (as on forks).
+  notify-pr-opened:
+    if: github.event_name == 'pull_request' && github.event.action == 'opened'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TITLE: New Pull Request
+          COLOR: "5793266"
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref }} → ${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: &notify |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "DISCORD_WEBHOOK_URL is not set; skipping."
+            exit 0
+          fi
+          PAYLOAD=$(jq -n \
+            --arg title "$TITLE" \
+            --arg description "$PR_TITLE" \
+            --arg url "$PR_URL" \
+            --arg repo "$REPO" \
+            --arg branch "$BRANCH" \
+            --arg pr "#$PR_NUMBER" \
+            --arg author "$PR_AUTHOR" \
+            --arg mergedBy "${MERGED_BY:-}" \
+            --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --argjson color "$COLOR" \
+            '{
+              embeds: [{
+                title: $title,
+                description: $description,
+                url: $url,
+                color: $color,
+                fields: ([
+                  { name: "Repository", value: $repo, inline: true },
+                  { name: "Branch", value: $branch, inline: true },
+                  { name: "PR", value: $pr, inline: true },
+                  { name: "Author", value: $author, inline: true }
+                ] + (if $mergedBy == "" then [] else [{ name: "Merged by", value: $mergedBy, inline: true }] end)),
+                footer: { text: "Cafton CI" },
+                timestamp: $timestamp
+              }]
+            }')
+          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL"
+
+  notify-ci-result:
+    needs: verify
+    # A run cancelled by a newer push says nothing; the newer run reports.
+    if: always() && github.event_name == 'pull_request' && github.event.action != 'closed' && needs.verify.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TITLE: ${{ needs.verify.result == 'success' && 'CI Passed' || 'CI Failed' }}
+          COLOR: ${{ needs.verify.result == 'success' && '5763719' || '15548997' }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref }} → ${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: *notify
+
+  notify-pr-merged:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TITLE: Pull Request Merged
+          COLOR: "9000933"
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref }} → ${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          MERGED_BY: ${{ github.event.pull_request.merged_by.login }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: *notify
