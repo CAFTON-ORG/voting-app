@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 
 import { Countdown } from "@/components/shared/countdown";
 import { Sparkline } from "@/components/shared/sparkline";
+
+import { BallotSplitRadial } from "./ballot-split-radial";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card } from "@/components/ui/card";
 import { formatMoment } from "@/lib/time-zone";
@@ -42,6 +44,7 @@ export function EventHero({
   ballots = 0,
   timeline,
   dates,
+  split,
 }: {
   /** The next thing to do once there is no clock to watch, such as opening the results. */
   action?: ReactNode;
@@ -55,6 +58,8 @@ export function EventHero({
   timeline?: BallotTimeline;
   /** When each stage was reached, shown under it in the track. */
   dates?: { createdAt: Date; finalizedAt: Date | null };
+  /** How the first question's ballots split, once voting has ended and the viewer may see results. */
+  split?: { title: string; options: { name: string; votes: number }[] };
 }) {
   const day = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone });
   const reached: (Date | null)[] = [
@@ -109,27 +114,35 @@ export function EventHero({
         {next ? (
           <Countdown target={next.at.toISOString()} label={next.label} variant="tiles" className="w-full lg:w-80" />
         ) : timeline && timeline.points.length > 1 ? (
-          // Once the clock has stopped: what came in, and how.
-          <div className="bg-muted/50 grid w-full gap-3 rounded-xl p-4 lg:w-96">
-            <div className="flex items-start justify-between gap-3">
-              <div className="grid gap-0.5">
-                <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">Ballots</p>
-                <p className="font-mono text-3xl font-semibold tracking-tight tabular-nums">{ballots}</p>
-              </div>
-              {action}
-            </div>
-            <Sparkline
-              label={`Ballots per ${timeline.unit}`}
-              unit=" ballots"
-              data={timeline.points.map((p) => ({ label: pointLabel(p.at), value: p.ballots }))}
-            />
-            {timeline.peak && (
-              <p className="text-muted-foreground text-xs">
-                Busiest {timeline.unit}:{" "}
-                <span className="text-foreground font-medium">{pointLabel(timeline.peak.at)}</span>,{" "}
-                {timeline.peak.ballots} ballots
-              </p>
+          // Once the clock has stopped: how the ballots split, what came in, and how.
+          <div
+            className={cn(
+              "bg-muted/50 grid w-full gap-4 rounded-xl p-4",
+              split ? "lg:w-[38rem] lg:grid-cols-[15rem_minmax(0,1fr)]" : "lg:w-96",
             )}
+          >
+            {split && <BallotSplitRadial title={split.title} ballots={ballots} options={split.options} />}
+            <div className="grid content-start gap-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="grid gap-0.5">
+                  <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">Ballots</p>
+                  <p className="font-mono text-3xl font-semibold tracking-tight tabular-nums">{ballots}</p>
+                </div>
+                {action}
+              </div>
+              <Sparkline
+                label={`Ballots per ${timeline.unit}`}
+                unit=" ballots"
+                data={timeline.points.map((p) => ({ label: pointLabel(p.at), value: p.ballots }))}
+              />
+              {timeline.peak && (
+                <p className="text-muted-foreground text-xs">
+                  Busiest {timeline.unit}:{" "}
+                  <span className="text-foreground font-medium">{pointLabel(timeline.peak.at)}</span>,{" "}
+                  {timeline.peak.ballots} ballots
+                </p>
+              )}
+            </div>
           </div>
         ) : (
           action
@@ -143,7 +156,11 @@ export function EventHero({
             const done = index < at;
             const current = index === at;
             return (
-              <li key={step.id} aria-current={current ? "step" : undefined} className="grid min-w-0 gap-2">
+              <li
+                key={step.id}
+                aria-current={current ? "step" : undefined}
+                className="grid min-w-0 content-start gap-2"
+              >
                 <span
                   aria-hidden="true"
                   className={cn(
@@ -162,7 +179,7 @@ export function EventHero({
                   ) : (
                     <span className="font-mono text-xs tabular-nums">{index + 1}</span>
                   )}
-                  <span className={cn("truncate", !current && "hidden sm:inline")}>{step.label}</span>
+                  <span className={cn(current ? "whitespace-nowrap" : "hidden truncate sm:inline")}>{step.label}</span>
                   {done && <span className="sr-only">(done)</span>}
                 </span>
                 {reached[index] && (done || current) && (

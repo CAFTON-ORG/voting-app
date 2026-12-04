@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 
-import { Funnel } from "@/components/shared/funnel";
 import { SegmentedNav } from "@/components/shared/segmented-nav";
-import { Sparkline } from "@/components/shared/sparkline";
-import { StatStrip } from "@/components/shared/stat-strip";
-import { TrendLabel } from "@/components/shared/stat-visuals";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { BusiestEvents } from "@/features/admin/components/busiest-events";
+import { FunnelChart } from "@/features/admin/components/funnel-chart";
+import { KpiTiles } from "@/features/admin/components/kpi-tiles";
+import { ConversionRadial } from "@/features/admin/components/ring-charts";
 import {
   getDailyGrowth,
   getOrganizerFunnel,
@@ -15,6 +14,7 @@ import {
   type JourneyDays,
   type OrganizerStep,
 } from "@/features/admin/repository/admin";
+import { periodTotals } from "@/features/admin/rules/insights";
 import { formatNumber } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Journeys", robots: { index: false } };
@@ -35,8 +35,6 @@ const ORGANIZER_STEPS: Record<OrganizerStep["step"], string> = {
   paid: "On a paid plan",
 };
 
-const percent = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—");
-
 /**
  * Where people get to, and where they stop: organizers from sign-up to a paid plan, and voters from an event's page
  * to a cast ballot. Counts only, never who (voter steps are kept as daily totals per event).
@@ -53,13 +51,16 @@ export default async function JourneysPage({ searchParams }: { searchParams: Pro
     getVoterFunnel(days),
     getDailyGrowth(span * 2),
   ]);
-  const recent = growth.slice(span);
-  const before = growth.slice(0, span);
-  const sum = (rows: typeof growth, key: "organizations" | "users" | "ballots") => rows.reduce((n, r) => n + r[key], 0);
-  const dayLabel = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" });
-  const line = (key: "organizations" | "users" | "ballots") =>
-    recent.map((r) => ({ label: dayLabel.format(new Date(`${r.day}T00:00:00Z`)), value: r[key] }));
   const compare = `the ${span} days before`;
+  const tile = (key: "organizations" | "users" | "ballots", label: string) => {
+    const totals = periodTotals(growth, key, span);
+    return {
+      label,
+      value: formatNumber(totals.now),
+      delta: { ...totals, period: compare },
+      spark: { label: `${label} per day`, values: growth.slice(-span).map((d) => d[key]) },
+    };
+  };
 
   return (
     <div className="grid gap-6">
@@ -73,29 +74,12 @@ export default async function JourneysPage({ searchParams }: { searchParams: Pro
         }))}
       />
 
-      <StatStrip
+      <KpiTiles
         label={`Growth, last ${span} days`}
         items={[
-          {
-            label: "New organizations",
-            value: formatNumber(sum(recent, "organizations")),
-            trend: (
-              <TrendLabel now={sum(recent, "organizations")} before={sum(before, "organizations")} period={compare} />
-            ),
-            visual: <Sparkline label="New organizations per day" data={line("organizations")} />,
-          },
-          {
-            label: "New people",
-            value: formatNumber(sum(recent, "users")),
-            trend: <TrendLabel now={sum(recent, "users")} before={sum(before, "users")} period={compare} />,
-            visual: <Sparkline label="New people per day" data={line("users")} />,
-          },
-          {
-            label: "Ballots cast",
-            value: formatNumber(sum(recent, "ballots")),
-            trend: <TrendLabel now={sum(recent, "ballots")} before={sum(before, "ballots")} period={compare} />,
-            visual: <Sparkline label="Ballots per day" data={line("ballots")} unit=" ballots" />,
-          },
+          tile("organizations", "New organizations"),
+          tile("users", "New people"),
+          tile("ballots", "Ballots cast"),
         ]}
       />
 
@@ -109,7 +93,7 @@ export default async function JourneysPage({ searchParams }: { searchParams: Pro
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Funnel
+            <FunnelChart
               unit="organizations"
               steps={organizers.map((s) => ({ label: ORGANIZER_STEPS[s.step], value: s.organizations }))}
             />
@@ -126,12 +110,12 @@ export default async function JourneysPage({ searchParams }: { searchParams: Pro
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Funnel
-                unit="people"
-                steps={[
-                  { label: "Signed in for the first time", value: signups.signedUp },
-                  { label: "In an organization", value: signups.joined },
-                ]}
+              <ConversionRadial
+                part={signups.joined}
+                whole={signups.signedUp}
+                label="joined"
+                wholeLabel="Signed in for the first time"
+                partLabel="In an organization"
               />
             </CardContent>
           </Card>
@@ -145,8 +129,8 @@ export default async function JourneysPage({ searchParams }: { searchParams: Pro
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Funnel
-                unit=""
+              <FunnelChart
+                unit="openings"
                 steps={[
                   { label: "Event page opened", value: voters.total.pageViews },
                   { label: "Ballot opened", value: voters.total.ballotViews },
@@ -162,41 +146,12 @@ export default async function JourneysPage({ searchParams }: { searchParams: Pro
         <CardHeader>
           <CardTitle>Busiest events</CardTitle>
           <CardDescription>
-            Events with the most page openings in the period, and how many of those became ballots.
+            Events with the most page openings in the period, each with its own small funnel and the share of page
+            openings that became ballots.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {voters.events.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No event has been opened or voted in during this period.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Event</TableHead>
-                  <TableHead className="text-right">Page opened</TableHead>
-                  <TableHead className="text-right">Ballot opened</TableHead>
-                  <TableHead className="text-right">Ballots</TableHead>
-                  <TableHead className="text-right">Page to ballot</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {voters.events.map((e) => (
-                  <TableRow key={e.eventId}>
-                    <TableCell>
-                      <span className="grid">
-                        <span className="font-medium">{e.eventName}</span>
-                        <span className="text-muted-foreground text-xs">{e.organizationName}</span>
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{formatNumber(e.pageViews)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatNumber(e.ballotViews)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatNumber(e.ballots)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{percent(e.ballots, e.pageViews)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          <BusiestEvents events={voters.events} />
         </CardContent>
       </Card>
     </div>

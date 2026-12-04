@@ -1,8 +1,8 @@
 import { Check, Trophy, X } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { Logo } from "@/components/shared/logo";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { UserAvatar } from "@/components/shared/user-avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { MOTION_LABEL, PASS_RULE_INFO, type Motion } from "@/features/events/rules/pass";
 import { METHOD_INFO } from "@/features/events/rules/methods";
@@ -24,6 +24,20 @@ function valueLine(contest: Contest, option: Option) {
 
 const barWidth = (contest: Contest, option: Option) =>
   contest.method === "score" ? ((option.average ?? 0) / contest.maxScore) * 100 : option.share;
+
+/** A choice's photo at list size: a small portrait, or the Cafton mark where there is none (as on choice cards). */
+function ChoiceThumb({ src }: { src: string | null }) {
+  return (
+    <span className="bg-muted text-muted-foreground relative flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md text-xs font-semibold">
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
+      ) : (
+        <Logo aria-hidden="true" className="text-foreground/25 h-5 w-auto" />
+      )}
+    </span>
+  );
+}
 
 /** What a motion came to, said in words first. */
 function Verdict({ motion }: { motion: Motion }) {
@@ -102,7 +116,7 @@ export function ResultsView({ results }: { results: EventResults }) {
                     tie={result.tie}
                   />
                 )}
-              <ol className="divide-y border-y">
+              <ol className="divide-y">
                 {result.options.map((option) => {
                   // With a threshold, the verdict above says what happened; no choice is crowned.
                   const winner = option.winner && !motion;
@@ -111,10 +125,11 @@ export function ResultsView({ results }: { results: EventResults }) {
                   return (
                     <li
                       key={option.id}
-                      className={cn("flex items-center gap-3 py-3", winner && "bg-primary/[0.07] -mx-2 px-2")}
+                      className={cn("flex items-center gap-3 px-2 py-3", winner && "bg-primary/[0.07] rounded-lg")}
                     >
                       {contest.method !== "yes_no" && (
-                        <UserAvatar name={option.name} src={publicMediaUrl(contest.images[option.id])} size="lg" />
+                        // A choice's picture as on its card: portrait, uncropped into a circle.
+                        <ChoiceThumb src={publicMediaUrl(contest.images[option.id])} />
                       )}
                       <div className="grid min-w-0 flex-1 gap-1.5">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

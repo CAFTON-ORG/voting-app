@@ -12,7 +12,8 @@ import type { PageSettings } from "@/features/events/rules/page";
 import { EventBadge } from "@/features/events/components/event-badge";
 import { missedOpening } from "@/features/events/rules/state";
 import type { AccessMode, ContestView, EventState } from "@/features/events/types/core";
-import { ChoiceCardFace, ChoiceProfile } from "@/features/public-voting/components/choice-card";
+import { ChoiceCardFace, ChoicePhoto, ChoiceProfile } from "@/features/public-voting/components/choice-card";
+import { TurnoutRadial } from "@/features/public-voting/components/turnout-radial";
 import { hasProfile } from "@/features/public-voting/rules/profile";
 import { publicMediaUrl } from "@/lib/storage";
 import { formatMoment } from "@/lib/time-zone";
@@ -28,6 +29,11 @@ export interface ShowcaseEvent {
   closesAt: Date | null;
   access: AccessMode;
   turnout: number | null;
+  /**
+   * How many voters are on the list, for turnout as a share of it (list and code events). Optional: the public event
+   * does not load it yet, and without it the turnout ring shows the ballots with the voting time passed.
+   */
+  electorate?: number | null;
   resultsPublished: boolean;
   page: PageSettings;
   contests: ContestView[];
@@ -112,15 +118,22 @@ export function EventShowcase({
             {event.summary && <p className="max-w-xl text-lg text-pretty opacity-90">{event.summary}</p>}
           </div>
 
-          <div className="bg-card text-card-foreground grid gap-5 rounded-2xl p-5 shadow-[0_0_0_1px_oklch(0_0_0/0.06),0_20px_48px_-20px_oklch(0_0_0/0.45)] sm:p-6">
+          <div className="bg-card text-card-foreground grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 rounded-2xl p-5 shadow-[0_0_0_1px_oklch(0_0_0/0.06),0_20px_48px_-20px_oklch(0_0_0/0.45)] sm:p-6 dark:ring-1 dark:ring-white/12">
             <div className="flex items-center justify-between gap-3">
               <EventBadge state={event.state} />
-              {event.turnout !== null && (
-                <span className="text-muted-foreground text-sm tabular-nums">
-                  {event.turnout.toLocaleString("en-US")} ballot{event.turnout === 1 ? "" : "s"}
-                </span>
-              )}
+              <span className="text-muted-foreground truncate text-xs font-medium">{organization.name}</span>
             </div>
+            {event.turnout !== null && (
+              <div className="border-y py-4">
+                <TurnoutRadial
+                  ended={event.state === "closed" || event.state === "finalized"}
+                  ballots={event.turnout}
+                  electorate={event.access === "list" || event.access === "code" ? (event.electorate ?? null) : null}
+                  opensAt={event.opensAt && event.state !== "scheduled" ? event.opensAt.toISOString() : null}
+                  closesAt={event.closesAt ? event.closesAt.toISOString() : null}
+                />
+              </div>
+            )}
             {clock && <Countdown target={clock.at.toISOString()} label={clock.label} variant="tiles" />}
             {action ? (
               preview ? (
@@ -199,16 +212,23 @@ export function EventShowcase({
                   >
                     {contest.options.map((option) =>
                       cards ? (
-                        <li key={option.id} className="bg-card flex flex-col overflow-hidden rounded-xl border">
+                        <li key={option.id} className="bg-card shadow-card flex flex-col overflow-hidden rounded-xl">
                           <ChoiceCardFace option={option} short={short} />
                           {hasProfile(option) && (
                             <ChoiceProfile option={option} className="h-11 w-full rounded-none border-t" />
                           )}
                         </li>
                       ) : (
-                        <li key={option.id} className="bg-card flex items-start gap-3 rounded-xl border p-4">
-                          <UserAvatar name={option.name} src={publicMediaUrl(option.imagePath)} size="lg" />
-                          <div className="grid min-w-0 flex-1 gap-1">
+                        <li key={option.id} className="bg-card flex items-start gap-3 rounded-xl border p-3">
+                          {short ? (
+                            <UserAvatar name={option.name} src={publicMediaUrl(option.imagePath)} size="lg" />
+                          ) : (
+                            <ChoicePhoto option={option} className="w-16 shrink-0 rounded-lg text-xs" />
+                          )}
+                          <div className="grid min-w-0 flex-1 gap-1 py-0.5">
+                            <p className="text-muted-foreground text-xs font-semibold tabular-nums">
+                              No. {option.number}
+                            </p>
                             <p className="font-semibold">{option.name}</p>
                             {option.subtitle && <p className="text-muted-foreground text-sm">{option.subtitle}</p>}
                             {option.description && (

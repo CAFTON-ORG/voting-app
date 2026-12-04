@@ -391,3 +391,13 @@ export async function getDailyGrowth(
   );
   return rows.map((r) => ({ ...r, day: r.day.toISOString().slice(0, 10) }));
 }
+
+/** Organizations that received a ballot in the last `days` days, and in the same number of days before that. */
+export async function getActiveOrganizations(days: number): Promise<{ current: number; previous: number }> {
+  const rows = await withSystem(
+    (tx) =>
+      tx.$queryRaw<{ current_period: number; previous_period: number }[]>`
+      SELECT * FROM admin_active_organizations(${days}::integer)`,
+  );
+  return { current: rows[0]?.current_period ?? 0, previous: rows[0]?.previous_period ?? 0 };
+}

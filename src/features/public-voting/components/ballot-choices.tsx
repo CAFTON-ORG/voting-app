@@ -17,11 +17,12 @@ function Face({ option, photo = false }: { option: OptionView; photo?: boolean }
   return (
     <>
       {photo ? (
-        <ChoicePhoto option={option} className="w-16 shrink-0 rounded-md text-xs" />
+        <ChoicePhoto option={option} className="w-14 shrink-0 rounded-md text-xs" />
       ) : (
         <UserAvatar name={option.name} src={publicMediaUrl(option.imagePath)} size="lg" />
       )}
       <span className="min-w-0 flex-1">
+        <span className="text-muted-foreground block text-xs font-semibold tabular-nums">No. {option.number}</span>
         <span className="block font-medium">{option.name}</span>
         {option.subtitle && <span className="text-muted-foreground block text-sm">{option.subtitle}</span>}
       </span>
@@ -35,17 +36,22 @@ function Mark({ checked, single }: { checked: boolean; single: boolean }) {
     <span
       aria-hidden="true"
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center border transition-colors",
-        single ? "rounded-full" : "rounded-sm",
-        checked ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background",
+        "flex size-7 shrink-0 items-center justify-center border transition-colors",
+        single ? "rounded-full" : "rounded-md",
+        checked
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-foreground/20 bg-background/95 text-transparent",
       )}
     >
-      {checked && <Check className="size-4" strokeWidth={3} />}
+      <Check className="size-4" strokeWidth={3} />
     </span>
   );
 }
 
 type Props = { contest: ContestView; answer: Answer; set: (next: Answer) => void; cards: boolean };
+
+/** Whether any choice in the question has a photo: then list rows show thumbnails, not initials. */
+const withPhotos = (contest: ContestView) => contest.options.some((option) => option.imagePath);
 
 /** The answer after pressing one choice of a pick-one or pick-several question. */
 function pressed(single: boolean, answer: Answer, id: string): Answer {
@@ -93,8 +99,12 @@ function Choices({ contest, answer, set, cards }: Props) {
             <li
               key={option.id}
               className={cn(
-                "bg-card flex flex-col overflow-hidden rounded-lg border transition-colors",
-                checked ? "border-primary bg-primary/[0.07]" : "border-border hover:border-foreground/25",
+                "bg-card flex flex-col overflow-hidden rounded-xl border transition-[border-color,background-color,box-shadow,translate] duration-200",
+                // Selected: a 1px ring in the theme color over a faint wash, with the filled mark and the word.
+                checked
+                  ? "ring-primary bg-primary/[0.06] border-transparent ring-1"
+                  : "border-border hover:border-foreground/25",
+                gallery && !checked && !disabled && "hover:shadow-card motion-safe:hover:-translate-y-0.5",
                 disabled && "opacity-50",
               )}
             >
@@ -116,18 +126,23 @@ function Choices({ contest, answer, set, cards }: Props) {
                 {gallery ? (
                   <>
                     <ChoiceCardFace option={option} short={short}>
+                      {checked && <span aria-hidden="true" className="bg-primary/10 absolute inset-0" />}
                       <span className="absolute top-2 right-2">
                         <Mark checked={checked} single={single} />
                       </span>
                     </ChoiceCardFace>
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "px-3 pb-3 text-sm font-semibold",
-                        checked ? "text-primary" : "text-muted-foreground",
-                      )}
-                    >
-                      {checked ? "Selected" : "Select"}
+                    <span className="px-3 pb-3" aria-hidden="true">
+                      <span
+                        className={cn(
+                          "flex h-9 items-center justify-center gap-1.5 rounded-lg border text-sm font-semibold transition-colors",
+                          checked
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "text-muted-foreground border-border",
+                        )}
+                      >
+                        {checked && <Check className="size-4" strokeWidth={3} />}
+                        {checked ? "Selected" : "Select"}
+                      </span>
                     </span>
                   </>
                 ) : (
@@ -135,7 +150,7 @@ function Choices({ contest, answer, set, cards }: Props) {
                     {motion ? (
                       <span className="font-display flex-1 pl-2 text-2xl font-semibold">{option.name}</span>
                     ) : (
-                      <Face option={option} />
+                      <Face option={option} photo={withPhotos(contest)} />
                     )}
                     <Mark checked={checked} single={single} />
                   </>
@@ -188,11 +203,14 @@ function Ranking({ contest, answer, set, cards }: Props) {
           {picked.map((id, index) => {
             const option = byId.get(id)!;
             return (
-              <li key={id} className="border-primary bg-primary/[0.07] flex items-center gap-3 rounded-lg border p-3">
+              <li
+                key={id}
+                className="ring-primary bg-primary/[0.06] flex items-center gap-3 rounded-xl border border-transparent p-3 ring-1"
+              >
                 <span className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-sm text-sm font-semibold">
                   {index + 1}
                 </span>
-                <Face option={option} photo={cards} />
+                <Face option={option} photo={cards || withPhotos(contest)} />
                 <span className="flex shrink-0">
                   <Button
                     type="button"
@@ -236,9 +254,9 @@ function Ranking({ contest, answer, set, cards }: Props) {
               <button
                 type="button"
                 onClick={() => update([...picked, option.id])}
-                className="border-border bg-card hover:border-foreground/25 focus-visible:ring-ring flex min-h-16 w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                className="border-border bg-card hover:border-foreground/25 focus-visible:ring-ring flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
               >
-                <Face option={option} photo={cards} />
+                <Face option={option} photo={cards || withPhotos(contest)} />
                 <span className="text-primary flex shrink-0 items-center gap-1 text-sm font-medium">
                   <Plus className="size-4" aria-hidden="true" /> Rank {picked.length + 1}
                 </span>
@@ -260,10 +278,13 @@ function Scoring({ contest, answer, set, cards }: Props) {
         return (
           <li
             key={option.id}
-            className={cn("bg-card grid gap-3 rounded-lg border p-3", given ? "border-primary/60" : "border-border")}
+            className={cn(
+              "bg-card grid gap-3 rounded-xl border p-3 transition-colors",
+              given ? "ring-primary/60 border-transparent ring-1" : "border-border",
+            )}
           >
             <div className="flex items-center gap-3">
-              <Face option={option} photo={cards} />
+              <Face option={option} photo={cards || withPhotos(contest)} />
               {given && (
                 <span className="text-primary text-lg font-semibold tabular-nums" aria-hidden="true">
                   {given}/{contest.maxScore}

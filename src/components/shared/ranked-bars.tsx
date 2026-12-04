@@ -22,11 +22,11 @@ export function RankedBars({ data, label }: { data: { name: string; value: numbe
         <YAxis
           dataKey="name"
           type="category"
-          width={132}
+          width={190}
           tickLine={false}
           axisLine={false}
           tick={{ fontSize: 12 }}
-          tickFormatter={(value: string) => (value.length > 22 ? `${value.slice(0, 21)}…` : value)}
+          tickFormatter={(value: string) => (value.length > 30 ? `${value.slice(0, 29)}…` : value)}
         />
         <XAxis type="number" hide />
         <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator />} />

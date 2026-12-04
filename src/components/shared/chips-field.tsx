@@ -90,7 +90,7 @@ export function ChipsField({
 
   const shown = problem ?? error;
   return (
-    <Field id={id} label={label} error={shown} hint={hint}>
+    <Field id={id} label={label} error={shown} hint={disabled ? undefined : hint}>
       <div
         className={cn(
           "border-input bg-background focus-within:ring-ring/50 focus-within:border-ring flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border px-2 py-1.5 transition-colors focus-within:ring-3",
@@ -135,7 +135,7 @@ export function ChipsField({
           onPaste={onPaste}
           // Typing then leaving the box keeps what was typed, as a chip.
           onBlur={() => draft.trim() && add(draft) && setDraft("")}
-          placeholder={chips.length === 0 ? placeholder : "Add another"}
+          placeholder={disabled ? "" : chips.length === 0 ? placeholder : "Add another"}
           aria-invalid={shown ? true : undefined}
           aria-describedby={shown ? `${id}-error` : hint ? `${id}-hint` : undefined}
           className="placeholder:text-muted-foreground h-7 min-w-32 flex-1 bg-transparent px-1 text-sm outline-none disabled:cursor-not-allowed"

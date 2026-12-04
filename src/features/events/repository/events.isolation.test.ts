@@ -13,6 +13,7 @@ vi.mock("react", async (importOriginal) => ({
 
 import {
   getBallotTimeline,
+  listBallotActivity,
   advanceEvents,
   countOpenEvents,
   getDashboard,
@@ -78,5 +79,26 @@ describe("events repository", () => {
     ]);
     expect(timeline.peak).toEqual({ at: "2026-12-02T10:00", ballots: 2 });
     expect(await getBallotTimeline(b, eventId, "Asia/Manila")).toEqual({ unit: "hour", points: [], peak: null });
+  });
+
+  it("lists ballots per day for its own organization's events, quiet days included", async () => {
+    const { eventId } = await buildEvent(a);
+    await state.db.withTenant(a, async (tx) => {
+      for (const [key, at] of [
+        ["user:d1", "2026-12-01T02:00:00Z"],
+        ["user:d2", "2026-12-03T02:00:00Z"],
+        ["user:d3", "2026-12-03T03:00:00Z"],
+      ])
+        await tx.participation.create({
+          data: { organizationId: a.organizationId, eventId, voterKey: key, votedAt: new Date(at) },
+        });
+    });
+    expect((await listBallotActivity(a, [eventId], "Asia/Manila"))[eventId]).toEqual([
+      { day: "2026-12-01", ballots: 1 },
+      { day: "2026-12-02", ballots: 0 },
+      { day: "2026-12-03", ballots: 2 },
+    ]);
+    expect(await listBallotActivity(b, [eventId], "Asia/Manila")).toEqual({});
+    expect(await listBallotActivity(a, [], "Asia/Manila")).toEqual({});
   });
 });

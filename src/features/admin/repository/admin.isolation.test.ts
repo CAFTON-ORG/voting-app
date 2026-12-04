@@ -13,6 +13,7 @@ import { countFunnelStep } from "@/features/public-voting/repository/public";
 
 import { buildEvent, open } from "../../../../test/voting-fixture";
 import {
+  getActiveOrganizations,
   getDailyGrowth,
   getOrganization,
   getOrganizerFunnel,
@@ -86,6 +87,8 @@ describe("platform admin repository", () => {
     const growth = await getDailyGrowth(3);
     expect(growth).toHaveLength(3);
     expect(growth.at(-1)).toMatchObject({ ballots: 1 });
+    // One organization received a ballot this period, none in the one before.
+    expect(await getActiveOrganizations(30)).toEqual({ current: 1, previous: 0 });
 
     // The counts are the organization's own: another one sees none of them.
     const seen = (tenant: TestTenant) =>

@@ -27,10 +27,13 @@ export function EventsGallery({
   page,
   timeZone,
   canCreate,
+  activity = {},
 }: {
   page: Page<EventSummary>;
   timeZone: string;
   canCreate: boolean;
+  /** Ballots per day per event, for the cards' small trends. */
+  activity?: Record<string, { day: string; ballots: number }[]>;
 }) {
   const table = useTableParams(EVENTS_TABLE);
   const [asTable, setAsTable] = useLocalStorageFlag("events-table-view");
@@ -91,7 +94,7 @@ export function EventsGallery({
         <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           {page.items.map((event) => (
             <li key={event.id} className="grid">
-              <EventCard event={event} />
+              <EventCard event={event} activity={activity[event.id]} />
             </li>
           ))}
         </ul>

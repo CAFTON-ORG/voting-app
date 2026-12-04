@@ -1,20 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Building2, History } from "lucide-react";
+import { Building2, ChevronRight, History } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
-
-import { StatStrip } from "@/components/shared/stat-strip";
+import { Person } from "@/components/shared/person";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { STATUS_FILL } from "@/features/admin/components/chart-palette";
+import { GrowthAreaChart } from "@/features/admin/components/growth-area-chart";
+import { KpiTiles } from "@/features/admin/components/kpi-tiles";
+import { Donut, StackedRadial } from "@/features/admin/components/ring-charts";
 import {
+  getActiveOrganizations,
+  getDailyGrowth,
   getPlatformStats,
   listAttention,
   listOrganizationsPage,
   listPlatformAudit,
 } from "@/features/admin/repository/admin";
-import { Person } from "@/components/shared/person";
-import { UserAvatar } from "@/components/shared/user-avatar";
+import { periodTotals, runningTotal } from "@/features/admin/rules/insights";
 import { ADMIN_ORGANIZATIONS_TABLE } from "@/features/admin/rules/table";
 import { PLAN_IDS, PLANS } from "@/features/plans/rules/plans";
 import { formatDate, formatNumber, formatRelative } from "@/lib/format";
@@ -22,130 +28,163 @@ import { parseTableParams } from "@/lib/table-params";
 
 export const metadata: Metadata = { title: "Platform admin", robots: { index: false } };
 
-const ACTION: Record<string, string> = {
-  "plan.changed": "Plan changed",
-  "organization.suspended": "Organization suspended",
-  "organization.unsuspended": "Suspension lifted",
+const ACTION: Record<string, { label: string; tone: "info" | "danger" | "success" }> = {
+  "plan.changed": { label: "Plan changed", tone: "info" },
+  "organization.suspended": { label: "Suspended", tone: "danger" },
+  "organization.unsuspended": { label: "Suspension lifted", tone: "success" },
 };
+
+/** The headline figures compare the last 30 days with the 30 before; the growth chart can show up to 90. */
+const PERIOD = 30;
 
 export default async function AdminOverviewPage() {
   const recentParams = parseTableParams(new URLSearchParams({ pageSize: "5" }), ADMIN_ORGANIZATIONS_TABLE);
-  const [stats, recent, audit, attention] = await Promise.all([
+  const [stats, recent, audit, attention, growth, active] = await Promise.all([
     getPlatformStats(),
     listOrganizationsPage(recentParams),
     listPlatformAudit(6),
     listAttention(),
+    getDailyGrowth(180),
+    getActiveOrganizations(PERIOD),
   ]);
+  const before = `the ${PERIOD} days before`;
+  const organizations = periodTotals(growth, "organizations", PERIOD);
+  const users = periodTotals(growth, "users", PERIOD);
+  const ballots = periodTotals(growth, "ballots", PERIOD);
+  const quiet = Math.max(0, stats.organizations - active.current - stats.suspended);
+  const attentionRows = [
+    ...attention.suspended.map((b) => ({
+      org: b,
+      tone: "danger" as const,
+      status: "Suspended",
+      note: b.suspendedReason ?? "No reason given",
+    })),
+    ...attention.quiet.map((b) => ({
+      org: b,
+      tone: "warning" as const,
+      status: "Quiet",
+      note: `Joined ${formatDate(b.createdAt)}, no ballot this month`,
+    })),
+  ];
 
   return (
     <div className="grid gap-6">
-      <StatStrip
+      <KpiTiles
         label="The platform in figures"
         items={[
           {
             label: "Organizations",
             value: formatNumber(stats.organizations),
             href: "/admin/organizations",
-            hint: `${stats.newOrganizations7d} new this week${stats.suspended ? ` · ${stats.suspended} suspended` : ""}`,
+            delta: { ...organizations, period: before },
+            hint: `${formatNumber(organizations.now)} new in ${PERIOD} days${stats.suspended ? ` · ${stats.suspended} suspended` : ""}`,
+            spark: {
+              label: "Organizations, running total",
+              values: runningTotal(growth, "organizations", stats.organizations, PERIOD),
+            },
           },
           {
             label: "Users",
             value: formatNumber(stats.users),
             href: "/admin/users",
-            hint: `${stats.newUsers7d} new this week`,
+            delta: { ...users, period: before },
+            hint: `${formatNumber(users.now)} new in ${PERIOD} days`,
+            spark: { label: "Users, running total", values: runningTotal(growth, "users", stats.users, PERIOD) },
           },
-          { label: "Ballots, 30 days", value: formatNumber(stats.ballots30d), hint: "Across every organization" },
+          {
+            label: `Ballots, ${PERIOD} days`,
+            value: formatNumber(ballots.now),
+            delta: { ...ballots, period: before },
+            hint: "Across every organization",
+            spark: { label: "Ballots per day", values: growth.slice(-PERIOD).map((d) => d.ballots) },
+          },
           {
             label: "Active organizations",
-            value: formatNumber(stats.activeOrganizations30d),
-            hint: "Received a ballot in 30 days",
+            value: formatNumber(active.current),
+            delta: { now: active.current, before: active.previous, period: before },
+            hint: `Received a ballot in ${PERIOD} days`,
+            ring: { value: active.current, max: stats.organizations, label: "of organizations active" },
           },
         ]}
       />
 
-      {(attention.suspended.length > 0 || attention.quiet.length > 0) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Needs a look</CardTitle>
-            <CardDescription>
-              Suspended organizations, and ones that signed up more than two weeks ago and have not received a ballot
-              this month.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-6 md:grid-cols-2">
-            {[
-              {
-                title: "Suspended",
-                items: attention.suspended,
-                note: (b: (typeof attention.suspended)[number]) => b.suspendedReason ?? "No reason given",
-              },
-              {
-                title: "Quiet",
-                items: attention.quiet,
-                note: (b: (typeof attention.suspended)[number]) => `Joined ${formatDate(b.createdAt)}`,
-              },
-            ]
-              .filter((group) => group.items.length > 0)
-              .map((group) => (
-                <div key={group.title}>
-                  <h3 className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">
-                    {group.title}
-                  </h3>
-                  <ul className="divide-y">
-                    {group.items.map((b) => (
-                      <li key={b.id}>
-                        <Link
-                          href={`/admin/organizations/${b.id}`}
-                          className="flex items-center gap-3 py-2.5 hover:underline"
-                        >
-                          <UserAvatar name={b.name} src={b.logoUrl} />
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium">{b.name}</span>
-                            <span className="text-muted-foreground block truncate text-xs">{group.note(b)}</span>
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-          </CardContent>
-        </Card>
-      )}
+      <GrowthAreaChart data={growth} />
 
-      <div className="grid items-start gap-6 xl:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Plans</CardTitle>
             <CardDescription>How many organizations are on each plan.</CardDescription>
           </CardHeader>
           <CardContent>
-            <ul className="grid gap-3">
-              {PLAN_IDS.map((id) => {
-                const count = stats.plans[id];
-                const share = stats.organizations ? Math.round((count / stats.organizations) * 100) : 0;
-                return (
-                  <li key={id} className="grid gap-1.5">
-                    <div className="flex items-baseline justify-between text-sm">
-                      <span>{PLANS[id].label}</span>
-                      <span className="tabular-nums">
-                        {count} <span className="text-muted-foreground">({share}%)</span>
-                      </span>
-                    </div>
-                    <div
-                      className="bg-muted h-1.5 overflow-hidden rounded-full"
-                      role="progressbar"
-                      aria-label={PLANS[id].label}
-                      aria-valuenow={count}
-                      aria-valuemin={0}
-                      aria-valuemax={stats.organizations || 1}
+            <StackedRadial
+              centerLabel="organizations"
+              slices={PLAN_IDS.map((id) => ({ key: id, label: PLANS[id].label, value: stats.plans[id] }))}
+            />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Active and quiet</CardTitle>
+            <CardDescription>
+              Organizations that received a ballot in the last {PERIOD} days, and the rest.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Donut
+              centerLabel="organizations"
+              slices={[
+                { key: "active", label: "Active", value: active.current, theme: STATUS_FILL.success },
+                { key: "quiet", label: "Quiet", value: quiet, theme: STATUS_FILL.neutral },
+                { key: "suspended", label: "Suspended", value: stats.suspended, theme: STATUS_FILL.danger },
+              ]}
+            />
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Needs a look</CardTitle>
+            <CardDescription>
+              Suspended organizations, and ones older than two weeks with no ballot this month.
+            </CardDescription>
+            <CardAction>
+              <span className="text-muted-foreground text-sm tabular-nums">{attentionRows.length}</span>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            {attentionRows.length === 0 ? (
+              <EmptyState
+                compact
+                icon={Building2}
+                title="Nothing needs a look"
+                description="Suspended and quiet organizations appear here."
+              />
+            ) : (
+              <ul className="-mx-2 grid gap-0.5">
+                {attentionRows.map(({ org, tone, status, note }) => (
+                  <li key={org.id}>
+                    <Link
+                      href={`/admin/organizations/${org.id}`}
+                      className="hover:bg-muted/60 focus-visible:ring-ring group flex items-center gap-3 rounded-lg px-2 py-2.5 outline-none focus-visible:ring-2"
                     >
-                      <div className="bg-primary h-full" style={{ width: `${share}%` }} />
-                    </div>
+                      <UserAvatar name={org.name} src={org.logoUrl} size="lg" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{org.name}</span>
+                        <span className="text-muted-foreground block truncate text-xs">{note}</span>
+                      </span>
+                      <StatusBadge tone={tone}>{status}</StatusBadge>
+                      <ChevronRight
+                        className="text-muted-foreground size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </Link>
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+            )}
           </CardContent>
         </Card>
 
@@ -153,6 +192,9 @@ export default async function AdminOverviewPage() {
           <CardHeader>
             <CardTitle>Newest organizations</CardTitle>
             <CardDescription>The last five to sign up.</CardDescription>
+            <CardAction>
+              <Button variant="ghost" size="sm" render={<Link href="/admin/organizations">View all</Link>} />
+            </CardAction>
           </CardHeader>
           <CardContent>
             {recent.items.length === 0 ? (
@@ -163,26 +205,30 @@ export default async function AdminOverviewPage() {
                 description="New sign-ups appear here."
               />
             ) : (
-              <ul className="divide-y">
+              <ul className="-mx-2 grid gap-0.5">
                 {recent.items.map((b) => (
-                  <li key={b.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                    <Link href={`/admin/organizations/${b.id}`} className="min-w-0 hover:underline">
-                      <span className="block truncate font-medium">{b.name}</span>
-                      <span className="text-muted-foreground text-xs">
-                        {PLANS[b.plan].label} · {formatDate(b.createdAt)}
+                  <li key={b.id}>
+                    <Link
+                      href={`/admin/organizations/${b.id}`}
+                      className="hover:bg-muted/60 focus-visible:ring-ring group flex items-center gap-3 rounded-lg px-2 py-2.5 outline-none focus-visible:ring-2"
+                    >
+                      <UserAvatar name={b.name} src={b.logoUrl} size="lg" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{b.name}</span>
+                        <span className="text-muted-foreground block truncate text-xs">
+                          Joined {formatDate(b.createdAt)} · {b.members} on team
+                        </span>
                       </span>
+                      <StatusBadge tone={b.plan === "free" ? "neutral" : "info"}>{PLANS[b.plan].label}</StatusBadge>
+                      <ChevronRight
+                        className="text-muted-foreground size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
                     </Link>
-                    <span className="text-muted-foreground text-xs tabular-nums">{b.members} on team</span>
                   </li>
                 ))}
               </ul>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mt-2"
-              render={<Link href="/admin/organizations">All organizations</Link>}
-            />
           </CardContent>
         </Card>
       </div>
@@ -191,6 +237,9 @@ export default async function AdminOverviewPage() {
         <CardHeader>
           <CardTitle>Recent admin actions</CardTitle>
           <CardDescription>Plan changes and suspensions, with who did them.</CardDescription>
+          <CardAction>
+            <Button variant="ghost" size="sm" render={<Link href="/admin/activity">View all</Link>} />
+          </CardAction>
         </CardHeader>
         <CardContent>
           {audit.length === 0 ? (
@@ -201,25 +250,28 @@ export default async function AdminOverviewPage() {
               description="Changes made by the platform team show up here."
             />
           ) : (
-            <ul className="divide-y text-sm">
-              {audit.map((a, i) => (
-                <li key={i} className="flex flex-wrap justify-between gap-2 py-2.5">
-                  <span>
-                    <span className="font-medium">{ACTION[a.action] ?? a.action}</span>
-                    {a.organizationName && <> · {a.organizationName}</>}
-                    <Person
-                      name={a.adminName ?? a.adminEmail}
-                      avatarUrl={a.adminAvatarUrl}
-                      size="xs"
-                      className="text-muted-foreground mt-1 text-xs"
-                    />
-                  </span>
-                  <time dateTime={a.createdAt.toISOString()} className="text-muted-foreground text-xs">
-                    {formatRelative(a.createdAt)}
-                  </time>
-                </li>
-              ))}
-            </ul>
+            <ol className="grid">
+              {audit.map((a, i) => {
+                const action = ACTION[a.action];
+                return (
+                  <li key={i} className="relative flex gap-3 pb-4 last:pb-0">
+                    {/* A timeline: a hairline joins each action to the next. */}
+                    {i < audit.length - 1 && (
+                      <span aria-hidden="true" className="bg-border absolute top-8 bottom-0 left-4 w-px" />
+                    )}
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                      <Person
+                        name={a.adminName ?? a.adminEmail}
+                        avatarUrl={a.adminAvatarUrl}
+                        secondary={[a.organizationName, formatRelative(a.createdAt)].filter(Boolean).join(" · ")}
+                        className="min-w-0 text-sm font-medium"
+                      />
+                      <StatusBadge tone={action?.tone ?? "neutral"}>{action?.label ?? a.action}</StatusBadge>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
           )}
         </CardContent>
       </Card>

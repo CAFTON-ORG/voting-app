@@ -9,6 +9,7 @@ import { ResultsView } from "@/features/results/components/results-view";
 import type { EventResults } from "@/features/results/repository/results";
 
 import { resultsByReceiptAction } from "../actions/cast";
+import { BallotsLine, ResultsOverview } from "./results-overview";
 
 /**
  * Results for people who voted by access code: the receipt shows that they did. It is sent in the body of a request,
@@ -24,16 +25,17 @@ export function ReceiptResults({ slug }: { slug: string }) {
     return (
       <div className="grid gap-4">
         <p className="text-muted-foreground">
-          {results.ballots} sealed ballot{results.ballots === 1 ? "" : "s"}.
+          <BallotsLine ballots={results.ballots} />.
         </p>
+        <ResultsOverview results={results} />
         <ResultsView results={results} />
       </div>
     );
 
   return (
-    <Card>
+    <Card className="mx-auto w-full max-w-lg">
       <CardHeader>
-        <CardTitle>Enter your receipt</CardTitle>
+        <CardTitle className="text-xl">Enter your receipt</CardTitle>
         <CardDescription>Results are for people who voted. Your receipt shows that you did.</CardDescription>
       </CardHeader>
       <CardContent>

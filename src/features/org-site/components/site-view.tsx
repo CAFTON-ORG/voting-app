@@ -11,6 +11,7 @@ import {
   Plus,
   ReceiptText,
   Vote,
+  type LucideIcon,
 } from "lucide-react";
 
 import { Cover } from "@/components/shared/cover";
@@ -23,6 +24,7 @@ import type { StatusTone } from "@/components/shared/status-badge";
 import { STATE_DISPLAY } from "@/features/events/rules/state";
 import type { EventState } from "@/features/events/types/core";
 import { publicEventPath } from "@/lib/public-url";
+import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatMoment } from "@/lib/time-zone";
 
@@ -47,6 +49,13 @@ export interface SiteData {
     /** The event's own color and cover photo, for its picture. */
     theme?: string;
     cover?: string;
+    /**
+     * Ballots cast, only where the organizer shows turnout (a total, never a choice's count). Optional: the public site
+     * does not load it yet; the row shows it once it does.
+     */
+    ballots?: number | null;
+    /** Final results anyone may open; otherwise the row only offers the event page. */
+    resultsPublic?: boolean;
   }[];
 }
 
@@ -104,7 +113,13 @@ function EventList({ data, events, radius }: { data: SiteData; events: SiteData[
               : "Closed";
         const left =
           date && !ended && event.state !== "paused" ? timeLeft(date, data.readAt, event.state === "scheduled") : null;
-        const action = open ? "Vote now" : nominating ? "Nominate" : ended ? "See results" : "View";
+        const action = open
+          ? "Vote now"
+          : nominating
+            ? "Nominate"
+            : ended && event.resultsPublic
+              ? "See results"
+              : "View";
         return (
           <li key={event.slug}>
             <Link
@@ -117,7 +132,7 @@ function EventList({ data, events, radius }: { data: SiteData; events: SiteData[
                   cover={event.cover}
                   className="transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100 @2xl:aspect-auto @2xl:h-full @2xl:min-h-44"
                 />
-                <span className="absolute top-3 left-3 inline-flex h-7 items-center gap-1.5 rounded-full bg-white/95 px-2.5 text-xs font-semibold text-neutral-900 shadow-sm backdrop-blur">
+                <span className="absolute top-3 left-3 inline-flex h-7 items-center gap-1.5 rounded-full bg-white px-2.5 text-xs font-semibold text-neutral-900 shadow-sm">
                   <span aria-hidden="true" className={cn("size-1.5 rounded-full", DOT[tone])} />
                   {status}
                 </span>
@@ -141,6 +156,13 @@ function EventList({ data, events, radius }: { data: SiteData; events: SiteData[
                       <span className="text-foreground flex items-center gap-1.5 font-medium">
                         <Hourglass className="size-4 shrink-0" aria-hidden="true" />
                         {left}
+                      </span>
+                    )}
+                    {typeof event.ballots === "number" && !nominating && (
+                      <span className="flex items-center gap-1.5">
+                        <Vote className="size-4 shrink-0" aria-hidden="true" />
+                        <span className="text-foreground font-medium tabular-nums">{formatNumber(event.ballots)}</span>
+                        ballot{event.ballots === 1 ? "" : "s"}
                       </span>
                     )}
                   </span>
@@ -181,12 +203,62 @@ function OwnerHint({ title, hint }: { title: string; hint: string }) {
   );
 }
 
-function SectionHeading({ eyebrow, title }: { eyebrow: string; title: string }) {
+function SectionHeading({ eyebrow, title, count }: { eyebrow: string; title: string; count?: number }) {
   return (
     <div className="grid content-start gap-1.5">
-      <p className="text-primary text-xs font-semibold tracking-[0.14em] uppercase">{eyebrow}</p>
+      <p className="text-primary flex items-center gap-2 text-xs font-semibold tracking-[0.14em] uppercase">
+        {eyebrow}
+        {count !== undefined && (
+          <span className="bg-primary/10 rounded-full px-2 py-0.5 tracking-normal tabular-nums">{count}</span>
+        )}
+      </p>
       <h2 className="font-display text-2xl font-semibold @3xl:text-3xl">{title}</h2>
     </div>
+  );
+}
+
+/** The vote to act on now, beside the headline: its picture, how long is left and the button. */
+function Spotlight({ data, event, radius }: { data: SiteData; event: SiteData["events"][number]; radius: string }) {
+  const open = event.state === "open";
+  const date = open ? event.closesAt : event.state === "scheduled" ? event.opensAt : null;
+  const left = date ? timeLeft(date, data.readAt, event.state === "scheduled") : null;
+  return (
+    <Link
+      href={publicEventPath(event.slug)}
+      className="group bg-card text-card-foreground focus-visible:ring-ring grid overflow-hidden rounded-2xl shadow-[0_0_0_1px_oklch(0_0_0/0.06),0_20px_48px_-20px_oklch(0_0_0/0.45)] outline-none focus-visible:ring-2"
+    >
+      <span className="relative block overflow-hidden">
+        <EventThumb
+          theme={event.theme ?? data.site.theme}
+          cover={event.cover}
+          className="aspect-[16/9] transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100"
+        />
+        <span className="absolute top-3 left-3 inline-flex h-7 items-center gap-1.5 rounded-full bg-white px-2.5 text-xs font-semibold text-neutral-900 shadow-sm">
+          <span aria-hidden="true" className={cn("size-1.5 rounded-full", DOT[STATE_DISPLAY[event.state].tone])} />
+          {open ? "Open now" : STATE_DISPLAY[event.state].label}
+        </span>
+      </span>
+      <span className="grid gap-4 p-5">
+        <span className="grid gap-1">
+          <span className="text-lg leading-tight font-semibold tracking-tight">{event.name}</span>
+          {left && (
+            <span className="text-muted-foreground flex items-center gap-1.5 text-sm">
+              <Hourglass className="size-4 shrink-0" aria-hidden="true" />
+              {left}
+            </span>
+          )}
+        </span>
+        <span
+          className={cn(
+            "bg-primary text-primary-foreground flex h-11 items-center justify-center gap-2 px-5 font-semibold transition-[filter] group-hover:brightness-110",
+            radius,
+          )}
+        >
+          {open ? "Vote now" : "View"}
+          <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        </span>
+      </span>
+    </Link>
   );
 }
 
@@ -239,11 +311,15 @@ export function SiteView({ data, preview = false }: { data: SiteData; preview?: 
   const openNow = current.filter((e) => e.state === "open");
   const shown = visibleSections(site, preview);
   const radius = BUTTON_RADIUS[site.buttonShape];
-  const facts = [
-    openNow.length > 0 && `${openNow.length} open now`,
-    current.length - openNow.length > 0 && `${current.length - openNow.length} coming up`,
-    past.length > 0 && `${past.length} held`,
-  ].filter(Boolean) as string[];
+  const facts = (
+    [
+      [openNow.length, "open now", Vote],
+      [current.length - openNow.length, "coming up", CalendarClock],
+      [past.length, "held", ReceiptText],
+    ] as [number, string, LucideIcon][]
+  ).filter(([value]) => value > 0);
+  // The vote a visitor most likely came for: one open now, else the next to open.
+  const spotlight = openNow[0] ?? current.find((e) => e.state === "scheduled");
   const links = (
     [
       ["Website", site.website, Globe],
@@ -261,55 +337,66 @@ export function SiteView({ data, preview = false }: { data: SiteData; preview?: 
       <Cover theme={site.theme} photo={site.banner}>
         <div
           className={cn(
-            "mx-auto grid max-w-5xl gap-7 px-5 py-14 @2xl:px-8 @3xl:py-20",
+            "mx-auto grid max-w-5xl items-end gap-10 px-5 py-14 @2xl:px-8 @3xl:py-20",
+            spotlight && "@3xl:grid-cols-[minmax(0,1fr)_20rem]",
             // Over a photo the words sit low, where the darkening is, and the banner is tall enough to show it.
-            site.banner && "min-h-[24rem] content-end pt-28 @3xl:min-h-[30rem]",
+            site.banner && "min-h-[24rem] pt-28 @3xl:min-h-[30rem]",
           )}
         >
-          {data.logoUrl && (
-            <span className="w-fit rounded-full bg-white p-1 shadow-lg shadow-black/20">
-              <UserAvatar name={data.name} src={data.logoUrl} size="xl" />
-            </span>
-          )}
-          <div className="grid gap-4">
-            {site.headline && (
-              <p className="text-sm font-semibold tracking-[0.14em] text-white/75 uppercase">{data.name}</p>
-            )}
-            <h1 className="max-w-3xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance @3xl:text-6xl">
-              {site.headline || data.name}
-            </h1>
-            <p className="max-w-2xl text-lg text-pretty text-white/85">
-              {site.about
-                ? firstParagraph(site.about)
-                : `Every vote ${data.name} runs, in one place. Find yours below.`}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href={openNow.length === 1 ? publicEventPath(openNow[0].slug) : "#votes"}
-              className={cn(
-                "inline-flex h-12 items-center gap-2 bg-white px-6 font-semibold text-black transition-colors outline-none hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white/70",
-                radius,
-              )}
-            >
-              {openNow.length === 1 ? "Vote now" : "See the votes"}
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </a>
-            {facts.map((fact) => (
-              <span
-                key={fact}
-                className="inline-flex h-9 items-center rounded-full border border-white/20 bg-black/20 px-3.5 text-sm font-medium backdrop-blur-md"
-              >
-                {fact}
+          <div className="grid content-end gap-7">
+            {data.logoUrl && (
+              <span className="w-fit rounded-full bg-white p-1 shadow-lg shadow-black/20">
+                <UserAvatar name={data.name} src={data.logoUrl} size="xl" />
               </span>
-            ))}
+            )}
+            <div className="grid gap-4">
+              {site.headline && (
+                <p className="text-sm font-semibold tracking-[0.14em] text-white/75 uppercase">{data.name}</p>
+              )}
+              <h1 className="max-w-3xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance @3xl:text-6xl">
+                {site.headline || data.name}
+              </h1>
+              <p className="max-w-2xl text-lg text-pretty text-white/85">
+                {site.about
+                  ? firstParagraph(site.about)
+                  : `Every vote ${data.name} runs, in one place. Find yours below.`}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+              <a
+                href={openNow.length === 1 ? publicEventPath(openNow[0].slug) : "#votes"}
+                className={cn(
+                  "inline-flex h-12 items-center gap-2 bg-white px-6 font-semibold text-black transition-colors outline-none hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white/70",
+                  radius,
+                )}
+              >
+                {openNow.length === 1 ? "Vote now" : "See the votes"}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </a>
+              {facts.length > 0 && (
+                <dl className="flex flex-wrap divide-x divide-white/20">
+                  {facts.map(([value, label, Icon]) => (
+                    <div key={label} className="flex items-center gap-2 px-4 first:pl-0 last:pr-0">
+                      <Icon className="size-4 text-white/70" aria-hidden="true" />
+                      <dt className="order-last text-sm text-white/80">{label}</dt>
+                      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </div>
           </div>
+          {spotlight && (
+            <div className="hidden @3xl:block">
+              <Spotlight data={data} event={spotlight} radius={radius} />
+            </div>
+          )}
         </div>
       </Cover>
 
       <div className="mx-auto grid max-w-5xl gap-16 px-5 py-14 @2xl:px-8 @3xl:py-20">
         <section id="votes" className="grid scroll-mt-20 gap-6">
-          <SectionHeading eyebrow="Votes" title="Now and upcoming" />
+          <SectionHeading eyebrow="Votes" title="Now and upcoming" count={current.length || undefined} />
           {current.length === 0 ? (
             <div className="bg-card shadow-card rounded-2xl">
               <EmptyState
@@ -427,7 +514,7 @@ export function SiteView({ data, preview = false }: { data: SiteData; preview?: 
 
         {site.showPast && past.length > 0 && (
           <section className="grid gap-6">
-            <SectionHeading eyebrow="Archive" title="Past votes" />
+            <SectionHeading eyebrow="Archive" title="Past votes" count={past.length} />
             <EventList data={data} events={past} radius={radius} />
           </section>
         )}

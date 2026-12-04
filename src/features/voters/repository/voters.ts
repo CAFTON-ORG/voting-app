@@ -245,3 +245,39 @@ export async function getVoterInsights(ctx: TenantContext, timeZone: string): Pr
     };
   });
 }
+
+/**
+ * Everyone who voted without a voter list, for a spreadsheet: name, address and event. For one event or all of them.
+ * Never when and never how. People who voted with an access code have no address and are left out.
+ */
+export async function listTurnoutForExport(
+  ctx: TenantContext,
+  eventId?: string,
+): Promise<{ name: string | null; email: string; eventName: string }[]> {
+  return withTenant(ctx, async (tx) => {
+    const rows = await tx.participation.findMany({
+      where: {
+        organizationId: ctx.organizationId,
+        voterId: null,
+        email: { not: null },
+        event: { deletedAt: null },
+        ...(eventId ? { eventId } : {}),
+      },
+      orderBy: [{ email: "asc" }, { id: "asc" }],
+      select: { email: true, userId: true, event: { select: { name: true } } },
+    });
+    const ids = [...new Set(rows.map((r) => r.userId).filter((id): id is string => id !== null))];
+    const profiles = ids.length
+      ? await tx.$queryRaw<{ id: string; full_name: string | null }[]>`
+          SELECT id::text, full_name FROM voter_profiles(${ids}::uuid[])`
+      : [];
+    const name = new Map(profiles.map((p) => [p.id, p.full_name]));
+    return rows
+      .map((r) => ({
+        name: r.userId ? (name.get(r.userId) ?? null) : null,
+        email: shownEmail(r.email),
+        eventName: r.event.name,
+      }))
+      .filter((r): r is { name: string | null; email: string; eventName: string } => r.email !== null);
+  });
+}

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { ExternalLink } from "lucide-react";
+import { CalendarClock, ExternalLink, Inbox, UsersRound, Vote } from "lucide-react";
 
 import { Sparkline } from "@/components/shared/sparkline";
 import { StatStrip } from "@/components/shared/stat-strip";
-import { Meter, SegmentBar, TrendLabel } from "@/components/shared/stat-visuals";
+import { Ring, SegmentBar, TrendLabel } from "@/components/shared/stat-visuals";
 import type { EventState } from "@/features/events/types/core";
 import { Button } from "@/components/ui/button";
 import { formatNumber } from "@/lib/format";
@@ -41,6 +41,7 @@ export function OverviewHero({
   const items = [
     {
       label: "Voting now",
+      icon: Vote,
       value: formatNumber(stats.openEvents),
       hint: stats.openEvents > 0 ? "Open or paused" : "Nothing open",
       href: "/events",
@@ -59,12 +60,14 @@ export function OverviewHero({
     },
     {
       label: "Coming up",
+      icon: CalendarClock,
       value: formatNumber(stats.upcomingEvents),
       hint: nextOpening ?? "Drafts and scheduled",
       href: "/events",
     },
     {
       label: "Ballots this month",
+      icon: Inbox,
       value: formatNumber(stats.ballotsThisMonth),
       hint: "Across every event",
       href: "/reports",
@@ -79,10 +82,14 @@ export function OverviewHero({
     },
     {
       label: "Listed voters",
+      icon: UsersRound,
       value: formatNumber(stats.voters),
       hint: "On your voter lists",
       href: "/voters",
-      visual: stats.voters > 0 ? <Meter label="Have voted" value={stats.listedVoted} max={stats.voters} /> : undefined,
+      visual:
+        stats.voters > 0 ? (
+          <Ring label="listed voters have voted" value={stats.listedVoted} max={stats.voters} />
+        ) : undefined,
     },
   ];
 

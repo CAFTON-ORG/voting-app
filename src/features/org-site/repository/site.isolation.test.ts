@@ -37,4 +37,23 @@ describe("organization website", () => {
     expect((await getPublicSite(b.slug))!.events).toEqual([]);
     expect(await getPublicSite("no-such-organization")).toBeNull();
   });
+
+  it("shows ballot counts on the website only for events that show turnout", async () => {
+    const quiet = await buildEvent(a, "Quiet vote");
+    const shown = await buildEvent(a, "Shown vote");
+    await open(a, quiet.eventId);
+    await open(a, shown.eventId);
+    await state.db.withTenant(a, async (tx) => {
+      await tx.event.updateMany({ where: { id: shown.eventId }, data: { showTurnout: true } });
+      for (const [eventId, key] of [
+        [quiet.eventId, "user:q1"],
+        [shown.eventId, "user:s1"],
+        [shown.eventId, "user:s2"],
+      ])
+        await tx.participation.create({ data: { organizationId: a.organizationId, eventId, voterKey: key } });
+    });
+    const events = (await getPublicSite(a.slug))!.events;
+    expect(events.find((e) => e.slug === shown.slug)?.ballots).toBe(2);
+    expect(events.find((e) => e.slug === quiet.slug)?.ballots).toBeNull();
+  });
 });

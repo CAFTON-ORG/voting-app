@@ -40,12 +40,13 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 /** One line under each tab saying what is in it, as the booking editor does. */
 function tabStatus(site: SiteSettings) {
   const ways = [site.email, site.phone, site.website, site.facebook, site.instagram].filter(Boolean).length;
-  const on = Object.values(site.sections).filter(Boolean).length;
+  // "Past votes" is its own switch, beside the four sections.
+  const on = Object.values(site.sections).filter(Boolean).length + (site.showPast ? 1 : 0);
   return {
     look: `${site.banner ? "Your banner photo" : "No banner photo, your color is used"} · ${SHAPE_LABEL[site.buttonShape]} buttons`,
     words: site.headline || site.about ? "Your headline and About text" : "Using your name as the headline",
     contact: ways ? plural(ways, "way to reach you", "ways to reach you") : "No contact details yet",
-    sections: `${on} of 4 sections on · ${plural(site.faq.length, "question")}`,
+    sections: `${on} of 5 sections on · ${plural(site.faq.length, "question")}`,
   };
 }
 
