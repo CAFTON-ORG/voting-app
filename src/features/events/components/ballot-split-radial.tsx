@@ -2,20 +2,9 @@
 
 import { Label, PolarAngleAxis, PolarRadiusAxis, RadialBar, RadialBarChart } from "recharts";
 
+import { OTHER, SERIES, swatch } from "@/components/shared/chart-palette";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { formatNumber } from "@/lib/format";
-
-/** The categorical palette checked for color-vision deficiency (blue, orange, aqua), then a neutral for the rest. */
-const SERIES = [
-  { light: "#257de0", dark: "#338ced" },
-  { light: "#f47230", dark: "#e76624" },
-  { light: "#00b894", dark: "#00a888" },
-] as const;
-const OTHER = { light: "#a3a3a3", dark: "#6b6b6b" };
-
-/** A legend dot in a series color, light or dark: the chart's own color variables only exist inside the chart. */
-const swatch = (theme: { light: string; dark: string }) =>
-  ({ "--swatch-light": theme.light, "--swatch-dark": theme.dark }) as React.CSSProperties;
 
 /**
  * How one question's ballots split, as a stacked half-ring: the top three choices and the rest, with the ballots in

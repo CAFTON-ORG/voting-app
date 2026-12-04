@@ -87,8 +87,16 @@ export function EventHero({
   const at = AT[state];
   const display = STATE_DISPLAY[state];
   return (
-    <Card role="region" aria-label="Progress of this event" className="gap-0 overflow-hidden py-0">
-      <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+    <Card role="region" aria-label="Progress of this event" className="@container gap-0 overflow-hidden py-0">
+      <div
+        className={cn(
+          "grid gap-6 p-5 sm:p-6",
+          // Beside the headline only when the card has room for both; a wide chart panel needs more of it.
+          split && !next
+            ? "@5xl:grid-cols-[minmax(16rem,1fr)_auto] @5xl:items-center"
+            : "@2xl:grid-cols-[minmax(16rem,1fr)_auto] @2xl:items-center",
+        )}
+      >
         <div className="grid content-start gap-3">
           <StatusBadge tone={missed ? "warning" : display.tone} className="justify-self-start">
             {missed ? "Did not open" : display.label}
@@ -112,13 +120,13 @@ export function EventHero({
           </div>
         </div>
         {next ? (
-          <Countdown target={next.at.toISOString()} label={next.label} variant="tiles" className="w-full lg:w-80" />
+          <Countdown target={next.at.toISOString()} label={next.label} variant="tiles" className="w-full @2xl:w-80" />
         ) : timeline && timeline.points.length > 1 ? (
           // Once the clock has stopped: how the ballots split, what came in, and how.
           <div
             className={cn(
               "bg-muted/50 grid w-full gap-4 rounded-xl p-4",
-              split ? "lg:w-[38rem] lg:grid-cols-[15rem_minmax(0,1fr)]" : "lg:w-96",
+              split ? "@xl:grid-cols-[15rem_minmax(0,1fr)] @5xl:w-[38rem]" : "@2xl:w-96",
             )}
           >
             {split && <BallotSplitRadial title={split.title} ballots={ballots} options={split.options} />}
