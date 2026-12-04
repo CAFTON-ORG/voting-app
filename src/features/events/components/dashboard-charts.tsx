@@ -15,22 +15,9 @@ import {
 } from "recharts";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { OTHER, SERIES, swatch } from "@/components/shared/chart-palette";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { formatNumber } from "@/lib/format";
-
-/** The categorical palette checked for color-vision deficiency, then a neutral for "Other". */
-const SERIES = [
-  { light: "#257de0", dark: "#338ced" },
-  { light: "#f47230", dark: "#e76624" },
-  { light: "#00b894", dark: "#00a888" },
-  { light: "#f2a600", dark: "#d28e05" },
-  { light: "#ee7fac", dark: "#e24d8b" },
-] as const;
-const OTHER = { light: "#a3a3a3", dark: "#6b6b6b" };
-
-/** A legend dot in a series color, light or dark: the chart's own color variables only exist inside the chart. */
-const swatch = (theme: { light: string; dark: string }) =>
-  ({ "--swatch-light": theme.light, "--swatch-dark": theme.dark }) as React.CSSProperties;
 
 function Legend({
   items,

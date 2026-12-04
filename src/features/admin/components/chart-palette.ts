@@ -1,21 +1,14 @@
 /**
- * The admin charts' colors: one categorical order checked for color-vision deficiency, in light and dark. Series take
- * the colors in this order and never skip one; anything past the fifth is folded into "Other". A chart of one series
- * uses the first color only. Every slice is also named with its number in a legend, so color is never the only signal.
+ * The admin charts' colors: the app's shared ink palette (src/components/shared/chart-palette.ts), darkest first, with
+ * "Other" in faint grey. A chart of one series uses the first step. Status meanings keep the StatusBadge hues.
  */
-export const SERIES = [
-  { light: "#257de0", dark: "#338ced" },
-  { light: "#f47230", dark: "#e76624" },
-  { light: "#00b894", dark: "#00a888" },
-  { light: "#f2a600", dark: "#d28e05" },
-  { light: "#ee7fac", dark: "#e24d8b" },
-] as const;
+import { OTHER, SERIES } from "@/components/shared/chart-palette";
 
-export const OTHER = { light: "#a3a3a3", dark: "#6b6b6b" } as const;
+export { OTHER, SERIES };
 
-/** The first series color as classes, for the hand-drawn marks (funnels, inline bars) outside a ChartContainer. */
-export const SERIES_BG = "bg-[#257de0] dark:bg-[#338ced]";
-export const SERIES_TEXT = "text-[#257de0] dark:text-[#338ced]";
+/** The first series step as classes, for the hand-drawn marks (funnels, inline bars) outside a ChartContainer. */
+export const SERIES_BG = "bg-foreground/85";
+export const SERIES_TEXT = "text-foreground";
 
 /** Fills for status meanings, the same hues as the StatusBadge tones (emerald going well, red wrong, grey quiet). */
 export const STATUS_FILL = {
@@ -24,7 +17,8 @@ export const STATUS_FILL = {
   neutral: OTHER,
 } as const;
 
-export type Theme = { light: string; dark: string };
+export type { Theme } from "@/components/shared/chart-palette";
+import type { Theme } from "@/components/shared/chart-palette";
 
 /** The palette color for the slice at `index`, or grey past the last. */
 export const seriesColor = (index: number): Theme => SERIES[index] ?? OTHER;
