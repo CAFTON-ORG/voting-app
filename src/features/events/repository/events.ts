@@ -174,6 +174,8 @@ export async function getDashboard(ctx: TenantContext, timeZone = "Asia/Manila")
       daily: fourWeeks.slice(14).map((day) => ({ day, ballots: perDay(day) })),
       /** Ballots in the 14 days before `daily`, to say how the last two weeks compare. */
       previousBallots: fourWeeks.slice(0, 14).reduce((n, day) => n + perDay(day), 0),
+      /** The same 14 days before, day by day, for drawing the two periods against each other. */
+      previousDaily: fourWeeks.slice(0, 14).map((day) => ({ day, ballots: perDay(day) })),
       stats: { openEvents, upcomingEvents, ballotsThisMonth, voters, listedVoted },
       byState: Object.fromEntries(byState.map((row) => [row.state, row._count._all])) as Partial<
         Record<EventState, number>
@@ -343,5 +345,40 @@ export async function getBallotTimeline(
        ORDER BY g`;
     const peak = rows.reduce<BallotTimeline["peak"]>((best, r) => (!best || r.ballots > best.ballots ? r : best), null);
     return { unit, points: rows, peak };
+  });
+}
+
+/**
+ * Ballots per day for several events at once, from each one's first ballot to its last (at most the last 30 days of
+ * it), for the small trend on event cards. Counts only, in the organization's time zone.
+ */
+export async function listBallotActivity(
+  ctx: TenantContext,
+  eventIds: string[],
+  timeZone: string,
+): Promise<Record<string, { day: string; ballots: number }[]>> {
+  if (eventIds.length === 0) return {};
+  return withTenant(ctx, async (tx) => {
+    const rows = await tx.$queryRaw<{ event_id: string; day: string; ballots: number }[]>`
+      SELECT p.event_id::text AS event_id, to_char(p.voted_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day,
+             count(*)::int AS ballots
+        FROM participations p
+       WHERE p.organization_id = ${ctx.organizationId}::uuid AND p.event_id = ANY (${eventIds}::uuid[])
+       GROUP BY 1, 2
+       ORDER BY 1, 2`;
+    const byEvent: Record<string, { day: string; ballots: number }[]> = {};
+    for (const row of rows) (byEvent[row.event_id] ??= []).push({ day: row.day, ballots: row.ballots });
+    // Fill the quiet days between the first and the last, so the line shows lulls; keep the last 30 days of it.
+    for (const [id, days] of Object.entries(byEvent)) {
+      const filled: { day: string; ballots: number }[] = [];
+      const first = new Date(`${days[0].day}T00:00:00Z`).getTime();
+      const last = new Date(`${days.at(-1)!.day}T00:00:00Z`).getTime();
+      for (let t = Math.max(first, last - 29 * 86_400_000); t <= last; t += 86_400_000) {
+        const day = new Date(t).toISOString().slice(0, 10);
+        filled.push({ day, ballots: days.find((d) => d.day === day)?.ballots ?? 0 });
+      }
+      byEvent[id] = filled;
+    }
+    return byEvent;
   });
 }

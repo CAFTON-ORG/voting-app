@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { ChartColumn } from "lucide-react";
+import { CalendarRange, ChartColumn, Inbox, Percent } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { RankedBars } from "@/components/shared/ranked-bars";
 import { Sparkline } from "@/components/shared/sparkline";
 import { StatStrip } from "@/components/shared/stat-strip";
-import { Meter } from "@/components/shared/stat-visuals";
+import { Ring, SegmentBar } from "@/components/shared/stat-visuals";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { EventState } from "@/features/events/types/core";
 import { planAllows } from "@/features/plans/rules/features";
@@ -34,9 +34,29 @@ export default async function ReportsPage() {
         label="Across these events"
         className="mb-6"
         items={[
-          { label: "Events", value: formatNumber(rows.length) },
+          {
+            label: "Events",
+            icon: CalendarRange,
+            value: formatNumber(rows.length),
+            visual: (
+              <SegmentBar
+                label="Events by stage"
+                segments={[
+                  {
+                    label: "open",
+                    value: rows.filter((r) => r.state === "open" || r.state === "paused").length,
+                    tone: "success",
+                  },
+                  { label: "scheduled", value: rows.filter((r) => r.state === "scheduled").length, tone: "info" },
+                  { label: "counting", value: rows.filter((r) => r.state === "closed").length, tone: "accent" },
+                  { label: "final", value: rows.filter((r) => r.state === "finalized").length, tone: "final" },
+                ]}
+              />
+            ),
+          },
           {
             label: "Ballots cast",
+            icon: Inbox,
             value: formatNumber(ballots),
             // Ballots per event, oldest event first, so a growing turnout shows as a rising line.
             visual:
@@ -50,12 +70,13 @@ export default async function ReportsPage() {
           },
           {
             label: "Turnout of listed voters",
+            icon: Percent,
             value: rate === null ? "—" : `${rate}%`,
             hint: rate === null ? "No event has a voter list yet" : "Across events with a voter list",
             visual:
               rate === null ? undefined : (
-                <Meter
-                  label="Of listed voters"
+                <Ring
+                  label="listed voters have voted"
                   value={listed.reduce((n, r) => n + r.ballots, 0)}
                   max={listed.reduce((n, r) => n + r.listed, 0)}
                 />

@@ -56,6 +56,11 @@ export const getPublicEvent = cache(async (slug: string) => {
         ? await tx.participation.count({ where: { organizationId: found.organizationId, eventId: found.id } })
         : 0;
     const turnout = row.showTurnout ? cast : null;
+    // The size of the voter list, for turnout as a share of it: only where the organizer shows turnout.
+    const electorate =
+      row.showTurnout && (row.access === "list" || row.access === "code")
+        ? await tx.voter.count({ where: { organizationId: found.organizationId, eventId: found.id } })
+        : null;
     return {
       organizationId: found.organizationId,
       id: row.id,
@@ -72,6 +77,7 @@ export const getPublicEvent = cache(async (slug: string) => {
       sealed: row.sealedAt !== null,
       page: parsePage(row.page),
       turnout,
+      electorate,
       /** No further ballot can be accepted under the organization's plan. */
       full: limit !== null && cast >= limit,
       // Withdrawn choices are not part of what the public is asked to choose between.

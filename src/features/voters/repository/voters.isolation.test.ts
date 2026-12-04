@@ -12,7 +12,7 @@ vi.mock("react", async (importOriginal) => ({
 }));
 
 import { buildEvent } from "../../../../test/voting-fixture";
-import { getVoterInsights, listTurnoutPage, listVotersPage, setCodes } from "./voters";
+import { getVoterInsights, listTurnoutForExport, listTurnoutPage, listVotersPage, setCodes } from "./voters";
 
 let a: TestTenant;
 let b: TestTenant;
@@ -86,6 +86,12 @@ describe("voters repository", () => {
       (tx) => tx.$queryRaw<unknown[]>`SELECT * FROM voter_profiles(${[voter]}::uuid[])`,
     );
     expect(other).toEqual([]);
+    // The spreadsheet names them too, for this event and across events, and never to another organization.
+    expect(await listTurnoutForExport(a, eventId)).toEqual([
+      { name: "Ana Reyes", email: "named@school.edu", eventName: expect.any(String) },
+    ]);
+    expect((await listTurnoutForExport(a)).map((r) => r.email)).toContain("named@school.edu");
+    expect(await listTurnoutForExport(b)).toEqual([]);
   });
 
   it("sums turnout by domain, event and hour, for its own organization only", async () => {

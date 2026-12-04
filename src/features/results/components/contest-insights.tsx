@@ -3,9 +3,10 @@
 import { Crown, Scale } from "lucide-react";
 import { Cell, Label, Pie, PieChart } from "recharts";
 
+import { Logo } from "@/components/shared/logo";
+import { Ring } from "@/components/shared/stat-visuals";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { formatNumber } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 /**
  * The categorical series colors, light and dark, from the chart palette checked for color-vision deficiency (blue,
@@ -21,6 +22,10 @@ const SERIES = [
   { light: "#ee7fac", dark: "#e24d8b" },
 ] as const;
 const OTHER = { light: "#a3a3a3", dark: "#6b6b6b" };
+
+/** A legend dot in a series color, light or dark: the chart's own color variables only exist inside the chart. */
+const swatch = (theme: { light: string; dark: string }) =>
+  ({ "--swatch-light": theme.light, "--swatch-dark": theme.dark }) as React.CSSProperties;
 
 export interface InsightOption {
   id: string;
@@ -52,11 +57,18 @@ export function ContestInsights({
   const top = options.slice(0, SERIES.length).filter((o) => o.votes > 0);
   const rest = options.slice(top.length).reduce((n, o) => n + o.votes, 0);
   const slices = [
-    ...top.map((o, i) => ({ key: `s${i}`, name: o.name, votes: o.votes, share: o.share })),
+    ...top.map((o, i) => ({
+      key: `s${i}`,
+      name: o.name,
+      votes: o.votes,
+      share: o.share,
+      theme: SERIES[i] as { light: string; dark: string },
+    })),
     ...(rest > 0
       ? [
           {
             key: "other",
+            theme: OTHER,
             name: `Other (${options.length - top.length})`,
             votes: rest,
             share: Math.round((rest / answered) * 1000) / 10,
@@ -74,8 +86,9 @@ export function ContestInsights({
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       {/* Who leads, and by how much. */}
-      <div className="bg-muted/50 relative flex gap-4 overflow-hidden rounded-xl p-4">
-        <span className="bg-muted relative aspect-[4/5] w-24 shrink-0 overflow-hidden rounded-lg sm:w-28">
+      <div className="bg-muted/50 @container relative flex gap-4 overflow-hidden rounded-xl p-3">
+        {/* The photo runs the card's full height, so a tall row never leaves it floating in empty space. */}
+        <span className="bg-muted relative aspect-[4/5] w-20 shrink-0 self-center overflow-hidden rounded-lg @md:aspect-auto @md:w-32 @md:self-stretch">
           {first.photo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -86,12 +99,12 @@ export function ContestInsights({
               className="absolute inset-0 size-full object-cover"
             />
           ) : (
-            <span className="text-muted-foreground absolute inset-0 flex items-center justify-center text-2xl font-semibold">
-              {first.name.slice(0, 2).toUpperCase()}
+            <span className="absolute inset-0 flex items-center justify-center">
+              <Logo aria-hidden="true" className="text-foreground/25 h-10 w-auto" />
             </span>
           )}
         </span>
-        <div className="grid min-w-0 content-center gap-2">
+        <div className="grid min-w-0 content-center gap-2 py-1 pr-1">
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold tracking-[0.12em] uppercase">
             {tie ? (
               <Scale className="size-3.5" aria-hidden="true" />
@@ -100,15 +113,21 @@ export function ContestInsights({
             )}
             {tie ? "Tied at the top" : first.winner ? "Winner" : "Leading"}
           </p>
-          <p className="font-display truncate text-xl font-semibold sm:text-2xl">{first.name}</p>
-          <p className="flex items-baseline gap-2">
-            <span className="text-3xl font-semibold tracking-tight tabular-nums">{first.share}%</span>
-            <span className="text-muted-foreground text-sm tabular-nums">{formatNumber(first.votes)} votes</span>
+          <p className="font-display truncate text-xl font-semibold @md:text-2xl">{first.name}</p>
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-2xl font-semibold tracking-tight tabular-nums @md:text-3xl">{first.share}%</span>
+            <span className="text-muted-foreground text-sm whitespace-nowrap tabular-nums">
+              {formatNumber(first.votes)} votes
+            </span>
           </p>
           {second && !tie && (
-            <p className="text-muted-foreground text-sm">
-              <span className="text-foreground font-medium tabular-nums">+{formatNumber(margin)}</span> ahead of{" "}
-              {second.name} ({Math.round((first.share - second.share) * 10) / 10} points)
+            <p className="text-muted-foreground grid text-sm">
+              <span className="whitespace-nowrap">
+                <span className="text-foreground font-medium tabular-nums">+{formatNumber(margin)} votes</span> ahead of
+              </span>
+              <span className="truncate" title={second.name}>
+                {second.name}
+              </span>
             </p>
           )}
         </div>
@@ -116,8 +135,8 @@ export function ContestInsights({
 
       {/* How the votes split: the top five and the rest. */}
       <div className="@container min-w-0 rounded-xl border p-4">
-        <div className="grid items-center gap-4 @sm:grid-cols-[9rem_minmax(0,1fr)]">
-          <ChartContainer config={config} className="mx-auto aspect-square w-36">
+        <div className="grid items-center gap-4 @[22rem]:grid-cols-[8.5rem_minmax(0,1fr)]">
+          <ChartContainer config={config} className="mx-auto aspect-square w-34">
             <PieChart accessibilityLayer>
               <ChartTooltip content={<ChartTooltipContent hideLabel nameKey="key" />} />
               <Pie
@@ -155,8 +174,8 @@ export function ContestInsights({
               <li key={s.key} className="flex min-w-0 items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{ background: `var(--color-${s.key})` }}
+                  className="size-2.5 shrink-0 rounded-full bg-[var(--swatch-light)] dark:bg-[var(--swatch-dark)]"
+                  style={swatch(s.theme)}
                 />
                 <span className="min-w-0 flex-1 truncate">{s.name}</span>
                 <span className="text-muted-foreground shrink-0 tabular-nums">{formatNumber(s.votes)}</span>
@@ -167,18 +186,29 @@ export function ContestInsights({
         </div>
       </div>
 
-      {/* A few numbers about the field. */}
-      <dl className="grid grid-cols-3 gap-2 lg:col-span-2">
-        {[
-          { label: "Choices with votes", value: `${withVotes} of ${options.length}` },
-          { label: "Top three's share", value: `${Math.round((topThree / answered) * 100)}%` },
-          { label: "Winning margin", value: tie ? "Tied" : `${formatNumber(margin)} votes` },
-        ].map((item) => (
-          <div key={item.label} className={cn("rounded-lg border px-3 py-2.5")}>
-            <dt className="text-muted-foreground text-xs">{item.label}</dt>
-            <dd className="mt-0.5 font-semibold tabular-nums">{item.value}</dd>
-          </div>
-        ))}
+      {/* A few numbers about the field: shares as rings, the margin as a figure. */}
+      <dl className="grid gap-2 sm:grid-cols-3 lg:col-span-2">
+        <div className="rounded-lg border px-3 py-2.5">
+          <dt className="text-muted-foreground mb-2 text-xs">Choices with votes</dt>
+          <dd>
+            <Ring label="choices got votes" value={withVotes} max={options.length} size={40} />
+          </dd>
+        </div>
+        <div className="rounded-lg border px-3 py-2.5">
+          <dt className="text-muted-foreground mb-2 text-xs">Top three&apos;s share</dt>
+          <dd>
+            <Ring label="ballots" value={topThree} max={answered} size={40} />
+          </dd>
+        </div>
+        <div className="rounded-lg border px-3 py-2.5">
+          <dt className="text-muted-foreground text-xs">Winning margin</dt>
+          <dd className="mt-1 text-xl font-semibold tabular-nums">{tie ? "Tied" : `${formatNumber(margin)} votes`}</dd>
+          {!tie && second && (
+            <dd className="text-muted-foreground text-xs tabular-nums">
+              {Math.round((first.share - second.share) * 10) / 10} points ahead
+            </dd>
+          )}
+        </div>
       </dl>
     </div>
   );

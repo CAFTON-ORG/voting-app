@@ -33,13 +33,24 @@ function NavLink({
       className={cn(
         "relative flex items-center gap-3 rounded-md text-sm font-normal transition-colors",
         "focus-visible:ring-sidebar-ring focus-visible:ring-2 focus-visible:outline-none",
-        collapsed ? "mx-auto size-10 justify-center" : "min-h-10 px-3 py-2",
+        collapsed ? "mx-auto size-10 justify-center" : "min-h-10 px-2 py-1.5",
         active
           ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
           : "text-sidebar-foreground/75 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
       )}
     >
-      <Icon className={cn("size-[1.15rem] shrink-0", active && "text-sidebar-primary")} aria-hidden="true" />
+      {/* The icon in its own small tile: soft at rest, solid on the page you are on. */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors",
+          active
+            ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
+            : "bg-sidebar-foreground/[0.06] text-sidebar-foreground/70",
+        )}
+      >
+        <Icon className="size-4" />
+      </span>
       <span className={cn("flex-1 truncate", collapsed && "sr-only")}>{label}</span>
       {count > 0 && (
         <>

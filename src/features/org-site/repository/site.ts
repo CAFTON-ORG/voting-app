@@ -53,9 +53,12 @@ export const getPublicSite = cache(async (slug: string) => {
         AND: [{ OR: [{ state: { not: "draft" } }, takingNames] }],
       },
       select: {
+        id: true,
         slug: true,
         name: true,
         summary: true,
+        showTurnout: true,
+        resultsVisibility: true,
         state: true,
         opensAt: true,
         closesAt: true,
@@ -65,6 +68,15 @@ export const getPublicSite = cache(async (slug: string) => {
       orderBy: { createdAt: "desc" },
       take: 100,
     });
+    const shown = events.filter((e) => e.showTurnout).map((e) => e.id);
+    const counts = shown.length
+      ? await tx.participation.groupBy({
+          by: ["eventId"],
+          where: { organizationId: found.id, eventId: { in: shown } },
+          _count: { _all: true },
+        })
+      : [];
+    const ballots = new Map(counts.map((c) => [c.eventId, c._count._all]));
     return {
       name: organization.name,
       slug: organization.slug,
@@ -74,11 +86,15 @@ export const getPublicSite = cache(async (slug: string) => {
       logoUrl: publicMediaUrl(organization.logoPath, organization.logoUpdatedAt?.getTime()),
       poweredBy: !planAllows(planOf(organization.plan), "remove_branding"),
       site: parseSite(organization.site),
-      events: events.map(({ page, ...e }) => ({
+      events: events.map(({ page, id, showTurnout, resultsVisibility, ...e }) => ({
         ...e,
+        // Results anyone may open: final, and not kept to the team.
+        resultsPublic: e.state === "finalized" && resultsVisibility === "public",
         state: e.state as EventState,
         theme: parsePage(page).theme,
         cover: parsePage(page).cover,
+        // Ballots cast, only where the organizer chose to show turnout.
+        ballots: showTurnout ? (ballots.get(id) ?? 0) : null,
       })),
     };
   });

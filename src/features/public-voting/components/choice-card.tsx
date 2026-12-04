@@ -84,15 +84,15 @@ export function ChoiceCardFace({
 }) {
   return (
     <>
-      <span className="relative block">
+      <span className="relative block overflow-hidden">
         <ChoicePhoto option={option} className={cn("w-full", short && "aspect-[3/2]")} />
-        <span className="bg-card text-card-foreground absolute top-2 left-2 rounded-sm px-2 py-0.5 text-xs font-semibold tabular-nums">
+        {children}
+        <span className="bg-card/95 text-card-foreground absolute top-2 left-2 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums shadow-sm">
           No. {option.number}
         </span>
-        {children}
       </span>
       <span className="grid flex-1 content-start gap-0.5 p-3">
-        <span className="font-semibold">{option.name}</span>
+        <span className="leading-snug font-semibold text-balance">{option.name}</span>
         {option.subtitle && <span className="text-muted-foreground text-sm">{option.subtitle}</span>}
       </span>
     </>

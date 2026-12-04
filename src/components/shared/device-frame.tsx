@@ -66,10 +66,15 @@ export function DeviceFrame({
   return (
     <div ref={stage} className={cn("flex h-[32rem] max-h-[72svh] w-full items-center justify-center", className)}>
       <div
-        className="bg-background shrink-0 overflow-hidden rounded-xl border"
+        // "clip", not "hidden": a hidden box can still be scrolled by the browser, and focusing a control in the shrunk
+        // page (choosing a candidate) would scroll it by the unshrunk distance, sliding the page out of the frame.
+        className="bg-background shrink-0 overflow-clip rounded-xl border"
         style={{ width: width * scale, height: (height + bar) * scale }}
       >
-        <div style={{ width, height: height + bar, transform: `scale(${scale})`, transformOrigin: "top left" }}>
+        <div
+          className="overflow-clip"
+          style={{ width, height: height + bar, transform: `scale(${scale})`, transformOrigin: "top left" }}
+        >
           <div
             className="bg-muted/60 text-muted-foreground flex items-center gap-2 border-b px-4 text-xs"
             style={{ height: bar }}

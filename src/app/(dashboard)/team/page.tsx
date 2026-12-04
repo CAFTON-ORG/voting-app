@@ -1,7 +1,9 @@
+import { MailPlus, ShieldCheck, UsersRound } from "lucide-react";
 import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { StatStrip } from "@/components/shared/stat-strip";
+import { Ring, SegmentBar } from "@/components/shared/stat-visuals";
 import { PLANS } from "@/features/plans/rules/plans";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TeamManager } from "@/features/tenancy/components/team-manager";
@@ -40,19 +42,34 @@ export default async function TeamPage() {
         items={[
           {
             label: "People with access",
+            icon: UsersRound,
             value: String(members.length),
             hint: limit === null ? "No limit on your plan" : `Your plan allows ${limit}`,
             tone: limit !== null && members.length >= limit ? "warning" : "neutral",
+            visual: limit !== null ? <Ring label="seats on your plan" value={members.length} max={limit} /> : undefined,
           },
           {
             label: "Owners and managers",
+            icon: ShieldCheck,
             value: String(members.filter((m) => m.role === "owner" || m.role === "manager").length),
             hint: "Can manage members and events",
+            visual: (
+              <SegmentBar
+                label="Members by role"
+                segments={[
+                  { label: "owner", value: members.filter((m) => m.role === "owner").length, tone: "final" },
+                  { label: "manager", value: members.filter((m) => m.role === "manager").length, tone: "info" },
+                  { label: "officer", value: members.filter((m) => m.role === "officer").length, tone: "success" },
+                  { label: "auditor", value: members.filter((m) => m.role === "auditor").length, tone: "neutral" },
+                ]}
+              />
+            ),
           },
           ...(canManage
             ? [
                 {
                   label: "Waiting to join",
+                  icon: MailPlus,
                   value: String(waiting),
                   hint: expired > 0 ? `${expired} expired: send again` : "No expired invitations",
                   tone: expired > 0 ? ("warning" as const) : ("neutral" as const),

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -11,6 +12,8 @@ export interface Stat {
   href?: string;
   /** Marks a hint that asks for attention. The words carry the meaning; the color only draws the eye. */
   tone?: "neutral" | "warning";
+  /** A small icon beside the label, saying at a glance what the figure is about. */
+  icon?: LucideIcon;
   /** A small graphic under the figure: a trend line, a meter or a split by stage. */
   visual?: ReactNode;
   /** A line beside the figure, such as the change against the period before. */
@@ -20,7 +23,7 @@ export interface Stat {
 const COLUMNS: Record<number, string> = {
   1: "grid-cols-1",
   2: "grid-cols-2",
-  3: "grid-cols-3",
+  3: "grid-cols-1 sm:grid-cols-3",
   4: "grid-cols-2 xl:grid-cols-4",
 };
 
@@ -40,11 +43,19 @@ export function StatStrip({ items, label, className }: { items: Stat[]; label: s
           <>
             <span
               className={cn(
-                "text-muted-foreground block text-xs font-medium sm:text-sm",
+                "text-muted-foreground flex items-center gap-2 text-xs font-medium sm:text-sm",
                 // Three narrow cells: room for a two-line label keeps the figures level on a phone.
                 items.length === 3 && "max-sm:min-h-10",
               )}
             >
+              {item.icon && (
+                <span
+                  aria-hidden="true"
+                  className="bg-foreground/[0.06] text-foreground/70 flex size-7 shrink-0 items-center justify-center rounded-lg"
+                >
+                  <item.icon className="size-3.5" />
+                </span>
+              )}
               {item.label}
             </span>
             <span className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

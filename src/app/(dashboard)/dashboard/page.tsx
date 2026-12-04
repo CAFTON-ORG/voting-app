@@ -3,15 +3,16 @@ import Link from "next/link";
 import { CheckCircle2, ChevronRight, Circle, ExternalLink, Globe, History, Plus, Vote } from "lucide-react";
 
 import { OverviewHero } from "@/components/layout/overview-hero";
-import { BarChart } from "@/components/shared/bar-chart";
 import { EmptyState } from "@/components/shared/empty-state";
 import { IconTile } from "@/components/shared/icon-tile";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DashboardCharts } from "@/features/events/components/dashboard-charts";
 import { EventCard } from "@/features/events/components/event-card";
 import { TemplateThumb } from "@/features/events/components/template-thumb";
-import { getDashboard } from "@/features/events/repository/events";
+import { getDashboard, listBallotActivity } from "@/features/events/repository/events";
+import { getVoterInsights } from "@/features/voters/repository/voters";
 import { TEMPLATES } from "@/features/events/rules/templates";
 import { listRecentActivity } from "@/features/tenancy/repository/audit";
 import { getLogoState } from "@/features/tenancy/repository/organizations";
@@ -31,10 +32,11 @@ export default async function DashboardPage() {
   const canSeeActivity = can(access.role, "audit:read");
   const canCreate = can(access.role, "events:write");
 
-  const [dashboard, activity, logo] = await Promise.all([
+  const [dashboard, activity, logo, insights] = await Promise.all([
     getDashboard(access, organization.timeZone),
     canSeeActivity ? listRecentActivity(access, 6) : Promise.resolve([]),
     getLogoState(access),
+    can(access.role, "voters:read") ? getVoterInsights(access, organization.timeZone) : Promise.resolve(null),
   ]);
   const { live, upcoming, ended, total, stats, daily, previousBallots, byState } = dashboard;
   const nextOpen = upcoming.find((e) => e.state === "scheduled" && e.opensAt);
@@ -49,7 +51,11 @@ export default async function DashboardPage() {
     : [];
   const remaining = steps.filter((step) => !step.done);
   const shown = [...live, ...upcoming, ...ended].slice(0, 4);
-  const recentBallots = daily.reduce((n, d) => n + d.ballots, 0);
+  const ballotActivity = await listBallotActivity(
+    access,
+    shown.filter((e) => e.ballots > 0).map((e) => e.id),
+    organization.timeZone,
+  );
 
   return (
     <>
@@ -150,7 +156,7 @@ export default async function DashboardPage() {
               <ul className="grid gap-4 md:grid-cols-2">
                 {shown.map((event) => (
                   <li key={event.id} className="grid">
-                    <EventCard event={event} />
+                    <EventCard event={event} activity={ballotActivity[event.id]} />
                   </li>
                 ))}
               </ul>
@@ -187,21 +193,15 @@ export default async function DashboardPage() {
             </Card>
           )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Ballots in the last 14 days</CardTitle>
-              <CardDescription>
-                {recentBallots} ballot{recentBallots === 1 ? "" : "s"} across every event.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <BarChart
-                label={`Ballots per day over the last 14 days, ${recentBallots} in total`}
-                chartClassName="h-36"
-                data={daily.map((d) => ({ label: String(Number(d.day.slice(8))), value: d.ballots }))}
-              />
-            </CardContent>
-          </Card>
+          <DashboardCharts
+            daily={daily}
+            previousDaily={dashboard.previousDaily}
+            events={[...live, ...ended]
+              .filter((e) => e.ballots > 0)
+              .sort((x, y) => y.ballots - x.ballots)
+              .map((e) => ({ name: e.name, ballots: e.ballots }))}
+            domains={insights ? insights.byDomain : null}
+          />
 
           <Card>
             <CardHeader>

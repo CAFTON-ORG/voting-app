@@ -1,9 +1,12 @@
 "use client";
 
+import { AtSign, Clock, Inbox, UsersRound } from "lucide-react";
+
 import { Bar, BarChart, Cell, XAxis } from "recharts";
 
 import { RankedBars } from "@/components/shared/ranked-bars";
 import { StatStrip } from "@/components/shared/stat-strip";
+import { Ring } from "@/components/shared/stat-visuals";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { formatNumber } from "@/lib/format";
@@ -35,9 +38,15 @@ export function VoterInsights({ insights }: { insights: Insights }) {
       <StatStrip
         label="Turnout in figures"
         items={[
-          { label: "People who voted", value: formatNumber(insights.people), hint: "Across every event" },
+          {
+            label: "People who voted",
+            icon: UsersRound,
+            value: formatNumber(insights.people),
+            hint: "Across every event",
+          },
           {
             label: "Ballots cast",
+            icon: Inbox,
             value: formatNumber(insights.ballots),
             hint:
               insights.ballots > insights.people
@@ -48,13 +57,16 @@ export function VoterInsights({ insights }: { insights: Insights }) {
             ? [
                 {
                   label: "Largest email domain",
-                  value: `${Math.round((topDomain.voters / Math.max(domainTotal, 1)) * 100)}%`,
-                  hint: `@${topDomain.domain}`,
+                  icon: AtSign,
+                  value: `@${topDomain.domain}`,
+                  hint: `${formatNumber(topDomain.voters)} voters`,
+                  visual: <Ring label="voters with an address" value={topDomain.voters} max={domainTotal} />,
                 },
               ]
             : []),
           {
             label: "Busiest hour",
+            icon: Clock,
             value: hourLabel(peak.hour),
             hint: `${formatNumber(peak.ballots)} ballots in that hour`,
           },
@@ -98,7 +110,14 @@ export function VoterInsights({ insights }: { insights: Insights }) {
           <CardContent>
             <ChartContainer config={config} className="aspect-auto h-40 w-full">
               <BarChart data={hours} margin={{ left: 0, right: 0, top: 4, bottom: 0 }} accessibilityLayer>
-                <XAxis dataKey="label" tickLine={false} axisLine={false} interval={5} tick={{ fontSize: 11 }} />
+                <XAxis
+                  dataKey="label"
+                  tickLine={false}
+                  axisLine={false}
+                  interval={5}
+                  tick={{ fontSize: 11 }}
+                  padding={{ left: 14, right: 14 }}
+                />
                 <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator />} />
                 <Bar dataKey="ballots" radius={[3, 3, 0, 0]} isAnimationActive={false}>
                   {hours.map((h) => (

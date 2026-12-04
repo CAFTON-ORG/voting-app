@@ -154,7 +154,7 @@ function MemberRow({ member, actorRole, isYou }: { member: TeamMember; actorRole
             <>
               <SelectInput
                 aria-label={`Role of ${member.name}`}
-                className="w-32"
+                className="w-44"
                 value={member.role}
                 disabled={pending}
                 options={roleOptions(roles)}
