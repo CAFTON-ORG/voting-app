@@ -66,10 +66,11 @@ export function OverviewHero({
       href: "/events",
     },
     {
-      label: "Ballots this month",
+      // The figure, its trend and its line all cover the same two weeks, so they never disagree.
+      label: "Ballots, last 14 days",
       icon: Inbox,
-      value: formatNumber(stats.ballotsThisMonth),
-      hint: "Across every event",
+      value: formatNumber(recent),
+      hint: `Across every event; ${formatNumber(stats.ballotsThisMonth)} this month`,
       href: "/reports",
       trend: <TrendLabel now={recent} before={previousBallots} period="the 14 days before" />,
       visual: (

@@ -78,7 +78,7 @@ export function TrendLabel({ now, before, period }: { now: number; before: numbe
   const change = before === 0 ? (now === 0 ? 0 : null) : Math.round(((now - before) / before) * 100);
   const Icon = change === null || change > 0 ? ArrowUpRight : change < 0 ? ArrowDownRight : ArrowRight;
   return (
-    <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
+    <span className="text-muted-foreground inline-flex items-center gap-1 text-xs whitespace-nowrap">
       <Icon className="text-foreground size-3.5" aria-hidden="true" />
       <span className="text-foreground font-medium tabular-nums">
         {change === null ? "New" : `${change > 0 ? "+" : ""}${change}%`}

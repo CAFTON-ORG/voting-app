@@ -23,7 +23,7 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "border-sidebar-border hidden h-full shrink-0 border-r transition-[width] duration-200 motion-reduce:transition-none md:flex",
+        "border-sidebar-border hidden h-full shrink-0 border-r transition-[width] duration-200 motion-reduce:transition-none lg:flex",
         collapsed ? "w-[4.5rem]" : "w-64",
       )}
     >

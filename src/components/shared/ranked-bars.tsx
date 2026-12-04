@@ -1,45 +1,28 @@
-"use client";
-
-import { Bar, BarChart, XAxis, YAxis } from "recharts";
-
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
-
-/** One series, so one hue: the text ink. */
-const config: ChartConfig = { value: { label: "Count", color: "var(--foreground)" } };
+import { formatNumber } from "@/lib/format";
 
 /**
- * A ranked list as horizontal bars: each name on the left of its bar, its count at the end, a tooltip on hover. Sized
- * by the number of rows. For "which has the most" questions where the names matter more than an axis.
+ * A ranked list as horizontal bars: each name and its count on one line, its bar under them. Plain rows rather than a
+ * chart, so a long name wraps instead of being cut, and the bars keep the full width of a phone. One hue, the text ink;
+ * the numbers carry the meaning. For "which has the most" questions where the names matter more than an axis.
  */
 export function RankedBars({ data, label }: { data: { name: string; value: number }[]; label: string }) {
+  const max = Math.max(1, ...data.map((d) => d.value));
   return (
-    <ChartContainer
-      config={{ value: { ...config.value, label } }}
-      className="aspect-auto w-full"
-      style={{ height: `${Math.max(2, data.length) * 2.5}rem` }}
-    >
-      <BarChart data={data} layout="vertical" margin={{ left: 0, right: 40, top: 0, bottom: 0 }} accessibilityLayer>
-        <YAxis
-          dataKey="name"
-          type="category"
-          width={190}
-          tickLine={false}
-          axisLine={false}
-          tick={{ fontSize: 12 }}
-          tickFormatter={(value: string) => (value.length > 30 ? `${value.slice(0, 29)}…` : value)}
-        />
-        <XAxis type="number" hide />
-        <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator />} />
-        <Bar
-          dataKey="value"
-          fill="var(--color-value)"
-          fillOpacity={0.85}
-          radius={4}
-          barSize={14}
-          isAnimationActive={false}
-          label={{ position: "right", fontSize: 12, className: "fill-muted-foreground tabular-nums" }}
-        />
-      </BarChart>
-    </ChartContainer>
+    <ol aria-label={label} className="grid gap-3">
+      {data.map((d) => (
+        <li key={d.name} className="grid gap-1.5">
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="min-w-0 break-words">{d.name}</span>
+            <span className="text-muted-foreground shrink-0 tabular-nums">
+              {formatNumber(d.value)}
+              <span className="sr-only"> {label.toLowerCase()}</span>
+            </span>
+          </div>
+          <div aria-hidden="true" className="bg-foreground/[0.06] h-2 overflow-hidden rounded-full">
+            <div className="bg-foreground/80 h-full rounded-full" style={{ width: `${(d.value / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }

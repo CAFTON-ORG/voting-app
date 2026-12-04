@@ -32,11 +32,13 @@ const COLUMNS: Record<number, string> = {
  * row. Use two to four.
  */
 export function StatStrip({ items, label, className }: { items: Stat[]; label: string; className?: string }) {
+  // Four cells with a graphic or a trend need more than half a phone's width: one per row there, two from `sm`.
+  const roomy = items.length === 4 && items.some((item) => item.visual || item.trend);
   return (
     // The gap shows the border color between cells, which draws the rules at every width.
     <ul
       aria-label={label}
-      className={cn("bg-border grid gap-px overflow-hidden rounded-xl border", COLUMNS[items.length], className)}
+      className={cn("bg-border grid gap-px overflow-hidden rounded-xl border", roomy ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" : COLUMNS[items.length], className)}
     >
       {items.map((item) => {
         const body = (
