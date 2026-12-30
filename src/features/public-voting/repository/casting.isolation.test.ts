@@ -298,6 +298,16 @@ describe("schedule", () => {
   });
 });
 
+describe("indexes", () => {
+  it("finds the marks of one ballot by its own index, which sealing relies on", async () => {
+    const indexes = await state.db.client.$queryRaw<{ indexdef: string }[]>`
+      SELECT indexdef FROM pg_indexes WHERE indexname = 'ballot_selections_by_ballot'`;
+    expect(indexes.map((row) => row.indexdef)).toEqual([
+      expect.stringContaining("(organization_id, event_id, ballot_id)"),
+    ]);
+  });
+});
+
 describe("public database roles", () => {
   it("gives a role that is not the application nothing to read or run", async () => {
     const db = state.db.client;

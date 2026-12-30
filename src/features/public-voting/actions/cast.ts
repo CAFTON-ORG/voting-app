@@ -18,6 +18,7 @@ import { checkLimit, rateLimit } from "@/server/rate-limit";
 
 import { getCodeStanding, getPublicEvent, hasReceipt, rememberVoterProfile, writeBallot } from "../repository/public";
 import { OUTCOME_MESSAGE, submissionSchema, type CastOutcome } from "../rules/ballot";
+import { ADDRESS_LIMITS, VOTER_LIMIT } from "../rules/limits";
 
 export type CastResult = { ok: true; receipt: string; castAt: string } | { ok: false; error: string };
 
@@ -31,24 +32,16 @@ async function callerAddress() {
 const tooMany = (seconds: number) =>
   `Too many attempts. Please wait ${Math.max(1, Math.ceil(seconds / 60))} minute(s) and try again.`;
 
-const TEN_MINUTES = 10 * 60_000;
-/**
- * A whole school or hall may vote from one address, so the ceiling on everything from it is high. Guessing is what the
- * low limit is for, and it counts only codes that turn out not to exist.
- */
-const PER_ADDRESS = { limit: 1500, windowMs: TEN_MINUTES };
-const WRONG_CODES = { limit: 60, windowMs: TEN_MINUTES };
-const RECEIPTS = { limit: 300, windowMs: TEN_MINUTES };
-
 /** Why a code attempt from this address may not go ahead, or null. */
 async function blockedFromCodes(slug: string, address: string): Promise<string | null> {
-  const all = await rateLimit(`code:${slug}:${address}`, PER_ADDRESS);
+  const all = await rateLimit(`code:${slug}:${address}`, ADDRESS_LIMITS.codeSteps);
   if (!all.allowed) return tooMany(all.retryAfterSeconds);
-  const wrong = await checkLimit(`code-wrong:${slug}:${address}`, WRONG_CODES);
+  const wrong = await checkLimit(`code-wrong:${slug}:${address}`, ADDRESS_LIMITS.wrongCodes);
   return wrong.allowed ? null : tooMany(wrong.retryAfterSeconds);
 }
 
-const countWrongCode = (slug: string, address: string) => rateLimit(`code-wrong:${slug}:${address}`, WRONG_CODES);
+const countWrongCode = (slug: string, address: string) =>
+  rateLimit(`code-wrong:${slug}:${address}`, ADDRESS_LIMITS.wrongCodes);
 
 /** Lets a code holder see the ballot only after the code checks out. */
 export async function checkCodeAction(slug: string, typed: string): Promise<{ ok: boolean; error?: string }> {
@@ -90,9 +83,8 @@ export async function castBallotAction(slug: string, input: unknown): Promise<Ca
     const blocked = await blockedFromCodes(event.slug, address);
     if (blocked) return { ok: false, error: blocked };
   }
-  // One voter, by account or by code, never needs many tries.
   const key = user ? `cast:${event.id}:${user.id}` : `cast:${event.id}:${hashCode(event.id, code)}`;
-  const limit = await rateLimit(key, { limit: 10, windowMs: TEN_MINUTES });
+  const limit = await rateLimit(key, VOTER_LIMIT);
   if (!limit.allowed) return { ok: false, error: tooMany(limit.retryAfterSeconds) };
 
   const receipt = newReceipt();
@@ -126,7 +118,7 @@ export async function castBallotAction(slug: string, input: unknown): Promise<Ca
 export type ReceiptResult = { found: boolean; error?: string };
 
 export async function checkReceiptAction(slug: string, typed: string): Promise<ReceiptResult> {
-  const limit = await rateLimit(`receipt:${slug}:${await callerAddress()}`, RECEIPTS);
+  const limit = await rateLimit(`receipt:${slug}:${await callerAddress()}`, ADDRESS_LIMITS.receipts);
   if (!limit.allowed) return { found: false, error: tooMany(limit.retryAfterSeconds) };
   const event = await getPublicEvent(String(slug));
   if (!event) return { found: false, error: OUTCOME_MESSAGE.not_found };
